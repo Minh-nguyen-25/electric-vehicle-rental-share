@@ -1,0 +1,10 @@
+@@ -34,6 +34,9 @@
+     }
+   }, [map, points, activePos]);
+ 
++  useEffect(() => {
++    setTimeout(() => map.invalidateSize(), 300);
++  }, [map]);
+   return null;
+ }
+ 

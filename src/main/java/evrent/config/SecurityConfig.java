@@ -1,0 +1,108 @@
+package evrent.config;
+
+import evrent.security.JwtAuthenticationFilter;
+import lombok.RequiredArgsConstructor;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.AuthenticationProvider;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.cors.CorsConfigurationSource;
+
+import static org.springframework.http.HttpMethod.DELETE;
+import static org.springframework.http.HttpMethod.GET;
+import static org.springframework.http.HttpMethod.OPTIONS;
+import static org.springframework.http.HttpMethod.PATCH;
+import static org.springframework.http.HttpMethod.POST;
+import static org.springframework.http.HttpMethod.PUT;
+
+@Configuration
+@RequiredArgsConstructor
+public class SecurityConfig {
+
+    private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final UserDetailsService userDetailsService;
+    private final CorsConfigurationSource corsConfigurationSource;
+
+    @Bean
+    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        return http
+                .cors(cors -> cors.configurationSource(corsConfigurationSource))
+                .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(OPTIONS, "/**").permitAll()
+                        // WebSocket handshake endpoints
+                        .requestMatchers("/ws/tracking/**").permitAll()
+                        .requestMatchers("/ws/chat/**").permitAll()
+                        // Tracking API - tạm thời permit all để simulator gọi được (sau này thêm JWT)
+                        .requestMatchers(POST, "/tracking/location").permitAll()
+                        .requestMatchers(POST, "/auth/change-password").authenticated()
+                        .requestMatchers("/auth/register/phone", "/auth/login", "/auth/verify-email", "/auth/resend-otp", "/auth/forgot-password", "/auth/oauth/**").permitAll()
+                        .requestMatchers("/payments/webhook/bank-transfer").permitAll()
+                        .requestMatchers("/api/webhooks/**").permitAll()
+                        .requestMatchers(GET, "/vehicles", "/vehicles/*").permitAll()
+                        .requestMatchers(GET, "/rentals/vehicle/*/booked-slots").permitAll()
+                        .requestMatchers(GET, "/profiles/me", "/profiles/*").authenticated()
+                        .requestMatchers(PUT, "/profiles/me").authenticated()
+                        .requestMatchers(GET, "/profiles").hasRole("ADMIN")
+                        .requestMatchers(PUT, "/profiles/*").hasRole("ADMIN")
+                        .requestMatchers(GET, "/vehicles/me").hasAnyRole("OWNER", "ADMIN")
+                        .requestMatchers(POST, "/vehicles").hasAnyRole("OWNER", "ADMIN")
+                        .requestMatchers(PUT, "/vehicles/*").hasAnyRole("OWNER", "ADMIN")
+                        .requestMatchers(PATCH, "/vehicles/*/status", "/vehicles/*/telemetry").hasAnyRole("OWNER", "ADMIN")
+                        .requestMatchers(DELETE, "/vehicles/*").hasAnyRole("OWNER", "ADMIN")
+                        .requestMatchers(POST, "/rentals").hasAnyRole("USER", "ADMIN")
+                        .requestMatchers(GET, "/rentals/owner").hasAnyRole("OWNER", "ADMIN")
+                        .requestMatchers(POST, "/rentals/*/approve", "/rentals/*/reject", "/rentals/*/telemetry").hasAnyRole("OWNER", "ADMIN")
+                        .requestMatchers(PATCH, "/rentals/*/status").hasAnyRole("OWNER", "ADMIN")
+                        .requestMatchers(POST, "/coupons").hasAnyRole("OWNER", "ADMIN")
+                        .requestMatchers(POST, "/payments/*/confirm").hasAnyRole("OWNER", "ADMIN")
+                        .requestMatchers(POST, "/reviews").hasAnyRole("USER", "ADMIN")
+                        .requestMatchers("/admin/**").hasRole("ADMIN")
+                        .requestMatchers(POST, "/reports").authenticated()
+                        .requestMatchers(GET, "/reports/me").authenticated()
+                        .requestMatchers("/commissions/**").authenticated()
+                        .requestMatchers(POST, "/rentals/**").authenticated()
+                        
+                        // Public static files
+                        .requestMatchers(GET, "/uploads/**").permitAll()
+                        
+                        // Trip Sharing (Ride Sharing) Routes
+                        .requestMatchers(GET, "/trip-posts/search", "/trip-posts/*").permitAll()
+                        .requestMatchers(GET, "/trip-locations/public/**").permitAll()
+                        .requestMatchers("/trip-posts/**", "/trip-bookings/**", "/trip-interactions/**", "/trip-locations/**").authenticated()
+                        
+                        .anyRequest().authenticated()
+                )
+                .authenticationProvider(authenticationProvider())
+                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+                .build();
+    }
+
+    @Bean
+    public AuthenticationProvider authenticationProvider() {
+        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
+        provider.setPasswordEncoder(passwordEncoder());
+        return provider;
+    }
+
+    @Bean
+    public AuthenticationManager authenticationManager(AuthenticationConfiguration configuration) throws Exception {
+        return configuration.getAuthenticationManager();
+    }
+
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
+}

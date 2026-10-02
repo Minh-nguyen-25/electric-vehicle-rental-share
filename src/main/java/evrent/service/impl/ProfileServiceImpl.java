@@ -1,0 +1,88 @@
+package evrent.service.impl;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import evrent.dto.UpdateProfileRequest;
+import evrent.entity.Profile;
+import evrent.exception.ResourceNotFoundException;
+import evrent.repository.ProfileRepository;
+import evrent.security.SecurityUtils;
+import evrent.service.ProfileService;
+
+import java.util.List;
+import java.util.UUID;
+
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class ProfileServiceImpl implements ProfileService {
+
+    private final ProfileRepository profileRepository;
+    private final SecurityUtils securityUtils;
+
+    @Override
+    @Transactional(readOnly = true)
+    public Profile getProfileById(UUID id) {
+        securityUtils.requireSelfOrAdmin(id);
+        return profileRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản với id: " + id));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Profile getProfileByPhone(String phone) {
+        return profileRepository.findByPhone(phone)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản với số điện thoại: " + phone));
+    }
+
+    @Override
+    public Profile updateProfile(UUID id, UpdateProfileRequest request) {
+        Profile profile = getProfileById(id);
+
+        if (request.getFullName() != null) profile.setFullName(request.getFullName());
+        if (request.getPhone() != null) {
+            if (profileRepository.existsByPhoneAndIdNot(request.getPhone(), id)) {
+                throw new evrent.exception.BadRequestException("Số điện thoại này đã được đăng ký. Vui lòng sử dụng SĐT khác.");
+            }
+            profile.setPhone(request.getPhone());
+        }
+        if (request.getEmail() != null) {
+            if (profileRepository.existsByEmailAndIdNot(request.getEmail(), id)) {
+                throw new evrent.exception.BadRequestException("Email này đã được đăng ký. Vui lòng sử dụng email khác.");
+            }
+            profile.setEmail(request.getEmail());
+        }
+        if (request.getRole() != null) {
+            if (request.getRole() == evrent.enums.Role.OWNER || securityUtils.isAdmin()) {
+                profile.setRole(request.getRole());
+            }
+        }
+        if (request.getAvatarUrl() != null) profile.setAvatarUrl(request.getAvatarUrl());
+        if (request.getCccdNumber() != null) profile.setCccdNumber(request.getCccdNumber());
+        if (request.getCccdIssuedDate() != null) profile.setCccdIssuedDate(request.getCccdIssuedDate());
+        if (request.getCccdIssuedPlace() != null) profile.setCccdIssuedPlace(request.getCccdIssuedPlace());
+        if (request.getLicenseNumber() != null) profile.setLicenseNumber(request.getLicenseNumber());
+        if (request.getLicenseClass() != null) profile.setLicenseClass(request.getLicenseClass());
+        if (request.getLicenseIssuedDate() != null) profile.setLicenseIssuedDate(request.getLicenseIssuedDate());
+        if (request.getTaxCode() != null) profile.setTaxCode(request.getTaxCode());
+        if (request.getCompanyName() != null) profile.setCompanyName(request.getCompanyName());
+        if (request.getIsVerified() != null && securityUtils.isAdmin()) profile.setIsVerified(request.getIsVerified());
+        if (request.getCccdFrontPath() != null) profile.setCccdFrontPath(request.getCccdFrontPath());
+        if (request.getCccdBackPath() != null) profile.setCccdBackPath(request.getCccdBackPath());
+        if (request.getLicenseFrontPath() != null) profile.setLicenseFrontPath(request.getLicenseFrontPath());
+        if (request.getLicenseBackPath() != null) profile.setLicenseBackPath(request.getLicenseBackPath());
+        if (request.getBankName() != null) profile.setBankName(request.getBankName());
+        if (request.getBankAccountNumber() != null) profile.setBankAccountNumber(request.getBankAccountNumber());
+        if (request.getBankAccountOwner() != null) profile.setBankAccountOwner(request.getBankAccountOwner());
+
+        return profileRepository.save(profile);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Profile> getAllProfiles() {
+        securityUtils.requireAdmin();
+        return profileRepository.findAll();
+    }
+}
