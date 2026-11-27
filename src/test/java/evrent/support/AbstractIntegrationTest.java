@@ -2,7 +2,6 @@ package evrent.support;
 
 import com.redis.testcontainers.RedisContainer;
 import evrent.EvRentApplication;
-import evrent.util.DataInitializer;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -12,7 +11,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
@@ -64,8 +62,4 @@ public abstract class AbstractIntegrationTest {
 
     @Autowired
     protected JdbcTemplate jdbcTemplate;
-
-    // Bypass unconditional DataInitializer until AUDIT-DB-01 restricts it to dev profile
-    @MockitoBean
-    protected DataInitializer dataInitializer;
 }

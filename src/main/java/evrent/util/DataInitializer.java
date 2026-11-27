@@ -3,6 +3,7 @@ package evrent.util;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import evrent.entity.Coupon;
@@ -17,6 +18,7 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Component
+@Profile("dev")
 @RequiredArgsConstructor
 @Slf4j
 public class DataInitializer implements CommandLineRunner {
@@ -32,22 +34,17 @@ public class DataInitializer implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        log.info("Initializing Spring Boot Seed Data for EV Rent Vietnam...");
-        try {
-            jdbcTemplate.execute("ALTER TABLE vehicles ALTER COLUMN image_url TYPE TEXT;");
-        } catch (Exception e) {
-            log.warn("Could not alter image_url to TEXT: " + e.getMessage());
-        }
+        log.info("Initializing Spring Boot Seed Data for EV Rent Vietnam (dev profile)...");
 
         // 1. Seed Profiles bằng Native SQL qua JdbcTemplate (không qua Hibernate Entity Manager)
         String insertProfileSql = """
             INSERT INTO profiles (
-                id, role, full_name, phone, email, avatar_url, is_verified, email_verified, auth_provider,
+                id, role, full_name, phone, email, avatar_url, is_verified, email_verified, banned, auth_provider,
                 cccd_number, cccd_issued_date, cccd_issued_place, 
                 license_number, license_class, license_issued_date, 
                 company_name, tax_code, created_at, updated_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, false, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
             ON CONFLICT (id) DO NOTHING;
         """;
 
@@ -125,13 +122,6 @@ public class DataInitializer implements CommandLineRunner {
 
         // 2. Seed Vehicles
         jdbcTemplate.update("UPDATE vehicles SET vehicle_type = 'CAR' WHERE vehicle_type IS NULL");
-
-        // 2. Xóa các xe ảo khỏi DB
-        try {
-            jdbcTemplate.execute("DELETE FROM vehicles WHERE owner_id = '" + SAMPLE_OWNER_ID.toString() + "'");
-        } catch (Exception e) {
-            log.warn("Could not delete fake vehicles: " + e.getMessage());
-        }
 
         // 3. Seed Coupons
         if (couponRepository.count() == 0) {

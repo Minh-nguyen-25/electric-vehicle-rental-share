@@ -1,0 +1,24 @@
+-- Rollback script for V1__baseline_schema.sql
+-- WARNING: Destructive! Only run on an empty/disposable environment to undo baseline schema.
+DROP TABLE IF EXISTS trip_reviews;
+DROP TABLE IF EXISTS trip_reports;
+DROP TABLE IF EXISTS trip_location_logs;
+DROP TABLE IF EXISTS trip_location_shares;
+DROP TABLE IF EXISTS trip_comments;
+DROP TABLE IF EXISTS trip_messages;
+DROP TABLE IF EXISTS trip_conversations;
+DROP TABLE IF EXISTS trip_bookings;
+DROP TABLE IF EXISTS trip_posts;
+DROP TABLE IF EXISTS commission_invoices;
+DROP TABLE IF EXISTS notifications;
+DROP TABLE IF EXISTS reports;
+DROP TABLE IF EXISTS review_images;
+DROP TABLE IF EXISTS reviews;
+DROP TABLE IF EXISTS coupons;
+DROP TABLE IF EXISTS payments;
+DROP TABLE IF EXISTS rental_tracking;
+DROP TABLE IF EXISTS rentals;
+DROP TABLE IF EXISTS vehicle_images;
+DROP TABLE IF EXISTS vehicles;
+DROP TABLE IF EXISTS user_providers;
+DROP TABLE IF EXISTS profiles;
