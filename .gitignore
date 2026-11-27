@@ -56,3 +56,9 @@ node_modules/
 frontend/dist/
 dist/
 .npm/
+
+### Local dumps, compiled artifacts & user uploads ###
+*.rdb
+*.db
+*.class
+uploads/
