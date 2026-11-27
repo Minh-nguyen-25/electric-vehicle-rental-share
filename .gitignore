@@ -35,11 +35,24 @@ build/
 ### Secrets - KHÔNG ĐƯỢC PUSH ###
 .env
 frontend/.env
+*.env.*
+!*.env.example
 
 ### OS files ###
 .DS_Store
+.AppleDouble
+.LSOverride
+Icon
+._*
 Thumbs.db
+
+### Logs ###
+*.log
+logs/
 
 ### Frontend build ###
 frontend/node_modules/
+node_modules/
 frontend/dist/
+dist/
+.npm/

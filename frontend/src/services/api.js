@@ -94,6 +94,29 @@ export async function oauthLoginApi(provider, payload) {
   });
 }
 
+// Xác nhận liên kết tài khoản OAuth (nhập mã OTP gửi về email)
+export async function confirmOAuthLinkApi(email, code) {
+  return apiCall('/auth/oauth/confirm-link', {
+    method: 'POST',
+    body: JSON.stringify({ email, code }),
+  });
+}
+
+// Gửi lại mã OTP xác nhận liên kết tài khoản OAuth
+export async function resendOAuthLinkOtpApi(email) {
+  return apiCall(`/auth/oauth/resend-link-otp?email=${encodeURIComponent(email)}`, {
+    method: 'POST',
+  });
+}
+
+// Bổ sung email khi đăng nhập bằng OAuth mà provider (Facebook) không trả về email
+export async function submitOAuthEmailApi(provider, providerId, email) {
+  return apiCall('/auth/oauth/submit-email', {
+    method: 'POST',
+    body: JSON.stringify({ provider, providerId, email }),
+  });
+}
+
 // ─── PROFILE ─────────────────────────────────────────────────
 
 // Lấy thông tin profile khách hàng đang đăng nhập

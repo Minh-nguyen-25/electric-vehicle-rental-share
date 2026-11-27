@@ -9,6 +9,9 @@ public interface AuthService {
     void forgotPassword(ForgotPasswordRequest request);
     void changePassword(ChangePasswordRequest request);
     AuthResponse loginWithOAuth(OAuthLoginRequest request);
+    AuthResponse submitOAuthEmail(SubmitOAuthEmailRequest request);
+    AuthResponse confirmOAuthLink(ConfirmOAuthLinkRequest request);
+    void resendOAuthLinkOtp(String email);
     void resendOtp(ResendOtpRequest request);
     void debugCleanup();
 }

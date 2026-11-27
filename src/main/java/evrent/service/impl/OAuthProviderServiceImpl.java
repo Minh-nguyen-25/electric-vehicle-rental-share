@@ -1,22 +1,25 @@
 package evrent.service.impl;
 
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import evrent.dto.OAuthLoginRequest;
 import evrent.dto.OAuthUserInfo;
 import evrent.exception.BadRequestException;
 import evrent.service.OAuthProviderService;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 @Service
+@RequiredArgsConstructor
 public class OAuthProviderServiceImpl implements OAuthProviderService {
 
     private final RestClient restClient = RestClient.create();
+    private final ObjectMapper objectMapper;
 
     @Override
     public OAuthUserInfo loadUserInfo(String provider, OAuthLoginRequest request) {
@@ -27,8 +30,7 @@ public class OAuthProviderServiceImpl implements OAuthProviderService {
                 default -> throw new BadRequestException("Nhà cung cấp OAuth không hợp lệ. Chỉ hỗ trợ Google hoặc Facebook.");
             };
         } catch (RestClientException ex) {
-            ex.printStackTrace();
-            throw new BadRequestException("Mã xác thực OAuth không hợp lệ. Vui lòng thử lại.");
+            throw new BadRequestException("Mã xác thực OAuth không hợp lệ hoặc đã hết hạn. Vui lòng thử lại.");
         }
     }
 
@@ -39,20 +41,49 @@ public class OAuthProviderServiceImpl implements OAuthProviderService {
                     .uri("https://oauth2.googleapis.com/tokeninfo?id_token=" + encode(request.getIdToken()))
                     .retrieve()
                     .body(String.class);
-        } else {
+        } else if (request.getAccessToken() != null && !request.getAccessToken().isBlank()) {
             body = restClient.get()
                     .uri("https://www.googleapis.com/oauth2/v3/userinfo")
                     .header("Authorization", "Bearer " + request.getAccessToken())
                     .retrieve()
                     .body(String.class);
+        } else {
+            throw new BadRequestException("Thiếu token xác thực Google (idToken hoặc accessToken).");
         }
 
-        return OAuthUserInfo.builder()
-                .providerId(firstNonBlank(jsonString(body, "sub"), request.getProviderId()))
-                .email(firstNonBlank(jsonString(body, "email"), request.getEmail()))
-                .fullName(firstNonBlank(jsonString(body, "name"), request.getFullName()))
-                .avatarUrl(firstNonBlank(jsonString(body, "picture"), request.getAvatarUrl()))
-                .build();
+        try {
+            JsonNode root = objectMapper.readTree(body);
+            String sub = root.hasNonNull("sub") ? root.get("sub").asText() : null;
+            String email = root.hasNonNull("email") ? root.get("email").asText() : null;
+            String name = root.hasNonNull("name") ? root.get("name").asText() : null;
+            String picture = root.hasNonNull("picture") ? root.get("picture").asText() : null;
+
+            boolean emailVerified = false;
+            if (root.hasNonNull("email_verified")) {
+                JsonNode ev = root.get("email_verified");
+                if (ev.isBoolean()) {
+                    emailVerified = ev.asBoolean();
+                } else if (ev.isTextual()) {
+                    emailVerified = Boolean.parseBoolean(ev.asText());
+                }
+            }
+
+            if (sub == null || sub.isBlank()) {
+                throw new BadRequestException("Không thể xác định danh tính tài khoản Google (thiếu ID).");
+            }
+
+            return OAuthUserInfo.builder()
+                    .providerId(sub)
+                    .email(email)
+                    .fullName(name)
+                    .avatarUrl(picture)
+                    .emailVerified(emailVerified)
+                    .build();
+        } catch (BadRequestException ex) {
+            throw ex;
+        } catch (Exception e) {
+            throw new BadRequestException("Lỗi phân tích dữ liệu Google: " + e.getMessage());
+        }
     }
 
     private OAuthUserInfo loadFacebookUserInfo(OAuthLoginRequest request) {
@@ -67,49 +98,35 @@ public class OAuthProviderServiceImpl implements OAuthProviderService {
                 .body(String.class);
 
         try {
-            tools.jackson.databind.ObjectMapper mapper = new tools.jackson.databind.ObjectMapper();
-            tools.jackson.databind.JsonNode root = mapper.readTree(body);
+            JsonNode root = objectMapper.readTree(body);
             String id = root.hasNonNull("id") ? root.get("id").asText() : null;
             String email = root.hasNonNull("email") ? root.get("email").asText() : null;
-            if (email == null && id != null) {
-                email = id + "@facebook.local";
-            }
             String name = root.hasNonNull("name") ? root.get("name").asText() : null;
             String avatarUrl = null;
             if (root.hasNonNull("picture") && root.get("picture").hasNonNull("data") && root.get("picture").get("data").hasNonNull("url")) {
                 avatarUrl = root.get("picture").get("data").get("url").asText();
             }
 
+            if (id == null || id.isBlank()) {
+                throw new BadRequestException("Không thể xác định danh tính tài khoản Facebook (thiếu ID).");
+            }
+
+            // Facebook không đảm bảo tính xác thực của email như OIDC -> emailVerified = false
             return OAuthUserInfo.builder()
-                    .providerId(firstNonBlank(id, request.getProviderId()))
-                    .email(firstNonBlank(email, request.getEmail()))
-                    .fullName(firstNonBlank(name, request.getFullName()))
-                    .avatarUrl(firstNonBlank(avatarUrl, request.getAvatarUrl()))
+                    .providerId(id)
+                    .email(email)
+                    .fullName(name)
+                    .avatarUrl(avatarUrl)
+                    .emailVerified(false)
                     .build();
+        } catch (BadRequestException ex) {
+            throw ex;
         } catch (Exception e) {
             throw new BadRequestException("Lỗi phân tích dữ liệu Facebook: " + e.getMessage());
         }
     }
 
-    private String jsonString(String json, String field) {
-        if (json == null) return null;
-        Matcher matcher = Pattern.compile("\"" + Pattern.quote(field) + "\"\\s*:\\s*\"((?:\\\\.|[^\"])*)\"").matcher(json);
-        if (!matcher.find()) return null;
-        return unescapeJson(matcher.group(1));
-    }
-
-    private String firstNonBlank(String first, String fallback) {
-        return first != null && !first.isBlank() ? first : fallback;
-    }
-
     private String encode(String value) {
         return URLEncoder.encode(value, StandardCharsets.UTF_8);
-    }
-
-    private String unescapeJson(String value) {
-        return value.replace("\\/", "/")
-                    .replace("\\\"", "\"")
-                    .replace("\\\\", "\\")
-                    .replace("\\u0040", "@");
     }
 }

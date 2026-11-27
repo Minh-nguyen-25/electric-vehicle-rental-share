@@ -10,4 +10,5 @@ public class OAuthUserInfo {
     private String email;
     private String fullName;
     private String avatarUrl;
+    private Boolean emailVerified;
 }

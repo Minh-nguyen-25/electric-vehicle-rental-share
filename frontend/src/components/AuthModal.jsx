@@ -1,14 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { XMarkIcon, CheckCircleIcon } from '@heroicons/react/24/outline';
-import { loginApi, registerApi, verifyEmailApi, resendOtpApi, oauthLoginApi, parseAuthResponse } from '../services/api';
+import { loginApi, registerApi, verifyEmailApi, resendOtpApi, oauthLoginApi, confirmOAuthLinkApi, resendOAuthLinkOtpApi, submitOAuthEmailApi, parseAuthResponse } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useGoogleLogin } from '@react-oauth/google';
 
 export default function AuthModal({ isOpen, onClose, onForceProfile }) {
   const { login } = useAuth();
   
-  // viewState can be 'LOGIN', 'REGISTER', or 'OTP'
+  // viewState can be 'LOGIN', 'REGISTER', 'OTP', 'OTP_LINK_OAUTH', or 'OAUTH_REQUIRE_EMAIL'
   const [viewState, setViewState] = useState('LOGIN');
+  const [oauthMissingEmailData, setOauthMissingEmailData] = useState({ provider: '', providerId: '' });
   
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -61,6 +62,22 @@ export default function AuthModal({ isOpen, onClose, onForceProfile }) {
         setLoading(true);
         setError(null);
         const res = await oauthLoginApi('google', { accessToken: tokenResponse.access_token });
+        if (res?.data?.requireEmailInput) {
+          setOauthMissingEmailData({
+            provider: res.data.provider,
+            providerId: res.data.providerId,
+          });
+          setFormData((prev) => ({ ...prev, email: '', otpCode: '' }));
+          setViewState('OAUTH_REQUIRE_EMAIL');
+          return;
+        }
+        if (res?.data?.requireLinkingVerification) {
+          setFormData((prev) => ({ ...prev, email: res.data.pendingEmail, otpCode: '' }));
+          setSuccessMsg(res.data.message || 'Mã OTP đã được gửi về email của bạn để xác nhận liên kết tài khoản Google.');
+          setViewState('OTP_LINK_OAUTH');
+          setCooldown(60);
+          return;
+        }
         const { token, user } = parseAuthResponse(res);
         login(token, user);
         onClose();
@@ -128,6 +145,22 @@ export default function AuthModal({ isOpen, onClose, onForceProfile }) {
             setLoading(true);
             setError(null);
             const res = await oauthLoginApi('facebook', { accessToken: response.authResponse.accessToken });
+            if (res?.data?.requireEmailInput) {
+              setOauthMissingEmailData({
+                provider: res.data.provider,
+                providerId: res.data.providerId,
+              });
+              setFormData((prev) => ({ ...prev, email: '', otpCode: '' }));
+              setViewState('OAUTH_REQUIRE_EMAIL');
+              return;
+            }
+            if (res?.data?.requireLinkingVerification) {
+              setFormData((prev) => ({ ...prev, email: res.data.pendingEmail, otpCode: '' }));
+              setSuccessMsg(res.data.message || 'Mã OTP đã được gửi về email của bạn để xác nhận liên kết tài khoản Facebook.');
+              setViewState('OTP_LINK_OAUTH');
+              setCooldown(60);
+              return;
+            }
             const { token, user } = parseAuthResponse(res);
             login(token, user);
             onClose();
@@ -209,7 +242,11 @@ export default function AuthModal({ isOpen, onClose, onForceProfile }) {
     setError(null);
     setSuccessMsg(null);
     try {
-      await resendOtpApi(formData.email);
+      if (viewState === 'OTP_LINK_OAUTH') {
+        await resendOAuthLinkOtpApi(formData.email);
+      } else {
+        await resendOtpApi(formData.email);
+      }
       setSuccessMsg("Đã gửi lại mã xác thực mới vào email của bạn.");
       setCooldown(60);
       setFormData({ ...formData, otpCode: '' }); // Clear old otp
@@ -230,8 +267,12 @@ export default function AuthModal({ isOpen, onClose, onForceProfile }) {
     setLoading(true);
     setError(null);
     try {
-      // Backend trả JWT ngay tại bước verify-email, không cần gọi login riêng
-      const res = await verifyEmailApi(formData.email, formData.otpCode);
+      let res;
+      if (viewState === 'OTP_LINK_OAUTH') {
+        res = await confirmOAuthLinkApi(formData.email, formData.otpCode);
+      } else {
+        res = await verifyEmailApi(formData.email, formData.otpCode);
+      }
       const { token, user } = parseAuthResponse(res);
       login(token, user);
       onClose();
@@ -244,6 +285,32 @@ export default function AuthModal({ isOpen, onClose, onForceProfile }) {
       setLoading(false);
     }
   };
+
+  const handleOAuthEmailSubmit = async (e) => {
+    e.preventDefault();
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(formData.email)) {
+      setError("Địa chỉ email không hợp lệ.");
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await submitOAuthEmailApi(
+        oauthMissingEmailData.provider,
+        oauthMissingEmailData.providerId,
+        formData.email
+      );
+      setSuccessMsg(res.data?.message || 'Mã xác thực đã được gửi về email của bạn.');
+      setViewState('OTP_LINK_OAUTH');
+      setCooldown(60);
+    } catch (err) {
+      setError(err.message || 'Gửi email xác thực thất bại.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleOtpChange = (index, value) => {
     const val = value.replace(/[^0-9]/g, '');
     if (!val && value !== '') return;
@@ -275,12 +342,53 @@ export default function AuthModal({ isOpen, onClose, onForceProfile }) {
 
   // Renders the correct form based on state
   const renderForm = () => {
-    if (viewState === 'OTP') {
+    if (viewState === 'OAUTH_REQUIRE_EMAIL') {
+      return (
+        <form onSubmit={handleOAuthEmailSubmit} className="flex flex-col gap-4 animate-fade-in-up">
+          <div className="flex flex-col gap-2 mb-2">
+            <label className="text-sm font-semibold text-slate-700">
+              Địa chỉ Email của bạn
+            </label>
+            <p className="text-xs text-slate-500 mb-1 leading-relaxed">
+              Tài khoản <span className="font-semibold text-slate-700">{oauthMissingEmailData.provider}</span> của bạn chưa chia sẻ email. Vui lòng cung cấp email chính xác để nhận thông báo đặt xe, hợp đồng và hóa đơn điện tử.
+            </p>
+            <input
+              type="email"
+              name="email"
+              placeholder="ví dụ: tenban@gmail.com"
+              value={formData.email}
+              onChange={handleChange}
+              required
+              className="w-full px-4 py-3.5 rounded-2xl bg-white border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#00C6DD] focus:border-transparent transition-all text-slate-800"
+            />
+          </div>
+          <button 
+            type="submit" 
+            disabled={loading || !formData.email}
+            className={`w-full rounded-2xl px-8 py-4 font-bold text-white text-lg tracking-wide shadow-lg hover:scale-[1.02] transition-transform duration-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-white bg-gradient-to-r from-[#00C6DD] to-[#007EA7] focus:ring-[#00C6DD]/40 ${loading || !formData.email ? 'opacity-70 cursor-not-allowed' : ''}`}
+          >
+            {loading ? 'Đang gửi mã...' : 'Tiếp Tục & Nhận Mã OTP'}
+          </button>
+
+          <div className="text-center mt-2">
+            <button 
+              type="button" 
+              onClick={() => { setViewState('LOGIN'); setError(null); }}
+              className="text-sm text-slate-500 hover:text-slate-800 transition-colors"
+            >
+              Quay lại Đăng nhập
+            </button>
+          </div>
+        </form>
+      );
+    }
+
+    if (viewState === 'OTP' || viewState === 'OTP_LINK_OAUTH') {
       return (
         <form onSubmit={handleOtpSubmit} className="flex flex-col gap-4 animate-fade-in-up">
           <div className="flex flex-col gap-2 items-center text-center mb-4">
             <label className="text-sm font-semibold text-slate-700">
-              Nhập mã 6 chữ số vừa được gửi tới <br/> <span className="text-[#00C6DD] font-bold">{formData.email}</span>
+              {viewState === 'OTP_LINK_OAUTH' ? 'Nhập mã 6 chữ số để xác nhận liên kết gửi tới' : 'Nhập mã 6 chữ số vừa được gửi tới'} <br/> <span className="text-[#00C6DD] font-bold">{formData.email}</span>
             </label>
             <div className="flex justify-center gap-2 md:gap-3">
               {[0, 1, 2, 3, 4, 5].map((index) => (
@@ -303,7 +411,7 @@ export default function AuthModal({ isOpen, onClose, onForceProfile }) {
             disabled={loading || formData.otpCode.length < 6}
             className={`w-full rounded-2xl px-8 py-4 font-bold text-white text-lg tracking-wide shadow-lg hover:scale-[1.02] transition-transform duration-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-white bg-gradient-to-r from-[#00C6DD] to-[#007EA7] focus:ring-[#00C6DD]/40 ${loading || formData.otpCode.length < 6 ? 'opacity-70 cursor-not-allowed' : ''}`}
           >
-            {loading ? 'Đang xác thực...' : 'Xác Nhận Kích Hoạt'}
+            {loading ? 'Đang xác thực...' : (viewState === 'OTP_LINK_OAUTH' ? 'Xác Nhận Liên Kết' : 'Xác Nhận Kích Hoạt')}
           </button>
 
           <div className="text-center mt-2 flex flex-col items-center gap-3">
@@ -452,11 +560,15 @@ export default function AuthModal({ isOpen, onClose, onForceProfile }) {
               {viewState === 'LOGIN' && 'Đăng Nhập'}
               {viewState === 'REGISTER' && 'Tạo Tài Khoản'}
               {viewState === 'OTP' && 'Xác Thực Tài Khoản'}
+              {viewState === 'OTP_LINK_OAUTH' && 'Xác Thực Liên Kết'}
+              {viewState === 'OAUTH_REQUIRE_EMAIL' && 'Cung Cấp Email'}
             </h2>
             <p className="text-slate-500 mt-2 text-sm">
               {viewState === 'LOGIN' && 'Chào mừng bạn trở lại với EV Rent'}
               {viewState === 'REGISTER' && 'Trải nghiệm dịch vụ xe điện đẳng cấp ngay hôm nay'}
               {viewState === 'OTP' && 'Vui lòng kiểm tra hộp thư của bạn'}
+              {viewState === 'OTP_LINK_OAUTH' && 'Vui lòng kiểm tra hộp thư email để lấy mã xác nhận liên kết'}
+              {viewState === 'OAUTH_REQUIRE_EMAIL' && 'Vui lòng cung cấp email để nhận thông báo và hợp đồng thuê xe'}
             </p>
           </div>
 
@@ -466,7 +578,7 @@ export default function AuthModal({ isOpen, onClose, onForceProfile }) {
             </div>
           )}
           
-          {successMsg && viewState === 'OTP' && (
+          {successMsg && (viewState === 'OTP' || viewState === 'OTP_LINK_OAUTH') && (
             <div className="mb-6 p-4 rounded-xl bg-green-50 border border-green-100 text-green-700 text-sm font-medium flex items-center gap-2 animate-fade-in-up">
               <CheckCircleIcon className="w-5 h-5 flex-shrink-0" />
               {successMsg}
@@ -499,7 +611,7 @@ export default function AuthModal({ isOpen, onClose, onForceProfile }) {
           )}
 
           {/* Toggle View Links */}
-          {viewState !== 'OTP' && (
+          {viewState !== 'OTP' && viewState !== 'OTP_LINK_OAUTH' && viewState !== 'OAUTH_REQUIRE_EMAIL' && (
             <div className="mt-8 text-center">
               {viewState === 'LOGIN' ? (
                 <p className="text-sm text-slate-600">
