@@ -53,10 +53,4 @@ public class OAuthController {
         config.put("redirectUri", "https://ais-dev-eqdnldug3hdyfjx6yrweqn-958254768736.asia-southeast1.run.app/auth/callback");
         return ResponseEntity.ok(ApiResponse.success(config));
     }
-
-    @GetMapping("/debug-cleanup")
-    public String cleanup() {
-        authService.debugCleanup();
-        return "Cleaned up fake profiles";
-    }
 }

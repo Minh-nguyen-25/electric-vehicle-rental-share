@@ -13,5 +13,4 @@ public interface AuthService {
     AuthResponse confirmOAuthLink(ConfirmOAuthLinkRequest request);
     void resendOAuthLinkOtp(String email);
     void resendOtp(ResendOtpRequest request);
-    void debugCleanup();
 }

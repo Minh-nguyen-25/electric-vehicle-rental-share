@@ -508,19 +508,4 @@ public class AuthServiceImpl implements AuthService {
         String newCode = otpService.resendOtp(email);
         emailService.sendEmailVerificationCode(email, newCode);
     }
-
-    @Override
-    @Transactional
-    public void debugCleanup() {
-        userProviderRepository.deleteAll();
-        
-        List<Profile> all = profileRepository.findAll();
-        for (Profile p : all) {
-            System.out.println("DEBUG PROFILE: " + p.getEmail());
-            if (p.getEmail() != null && p.getEmail().contains("0040")) {
-                profileRepository.delete(p);
-                System.out.println("DELETED: " + p.getEmail());
-            }
-        }
-    }
 }
