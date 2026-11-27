@@ -22,10 +22,15 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
+import java.util.Base64;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 @Service
@@ -38,8 +43,10 @@ public class AuthServiceImpl implements AuthService {
     private static final String OAUTH_LINK_PREFIX = "oauth:link:pending:";
     private static final String OAUTH_LINK_COOLDOWN_PREFIX = "oauth:link:cooldown:";
     private static final String OAUTH_LINK_ATTEMPTS_PREFIX = "oauth:link:attempts:";
+    private static final String PASSWORD_RESET_PREFIX = "auth:password-reset:";
     private static final long OAUTH_LINK_TTL_SECONDS = 300; // 5 phút
     private static final long OAUTH_LINK_COOLDOWN_SECONDS = 60;
+    private static final long PASSWORD_RESET_TTL_SECONDS = 900; // 15 phút
     private static final int OAUTH_LINK_MAX_ATTEMPTS = 5;
 
     private final ProfileRepository profileRepository;
@@ -158,14 +165,44 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public void forgotPassword(ForgotPasswordRequest request) {
-        Profile profile = profileRepository.findByEmail(normalizeEmail(request.getEmail()))
-                .orElseThrow(() -> new BadRequestException("Email này không tồn tại trong hệ thống."));
+        String email = normalizeEmail(request.getEmail());
+        if (email == null || email.isBlank()) {
+            return;
+        }
+        profileRepository.findByEmail(email).ifPresent(profile -> {
+            byte[] randomBytes = new byte[32];
+            SECURE_RANDOM.nextBytes(randomBytes);
+            String resetToken = Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes);
+            String tokenHash = sha256Hex(resetToken);
 
-        String temporaryPassword = generateTemporaryPassword();
-        profile.setPasswordHash(passwordEncoder.encode(temporaryPassword));
+            redisTemplate.opsForValue().set(
+                    PASSWORD_RESET_PREFIX + tokenHash,
+                    profile.getId().toString(),
+                    PASSWORD_RESET_TTL_SECONDS,
+                    TimeUnit.SECONDS
+            );
+            emailService.sendPasswordResetToken(profile.getEmail(), resetToken);
+        });
+    }
+
+    @Override
+    public void resetPassword(ResetPasswordRequest request) {
+        String rawToken = request.getToken() != null ? request.getToken().trim() : "";
+        if (rawToken.isEmpty()) {
+            throw new BadRequestException("Mã đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.");
+        }
+        String key = PASSWORD_RESET_PREFIX + sha256Hex(rawToken);
+        String profileIdStr = redisTemplate.opsForValue().getAndDelete(key);
+        if (profileIdStr == null || profileIdStr.isBlank()) {
+            throw new BadRequestException("Mã đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.");
+        }
+
+        Profile profile = profileRepository.findById(UUID.fromString(profileIdStr))
+                .orElseThrow(() -> new BadRequestException("Mã đặt lại mật khẩu không hợp lệ hoặc đã hết hạn."));
+
+        profile.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
         profile.setAuthProvider(profile.getAuthProvider() == null ? "LOCAL" : profile.getAuthProvider());
         profileRepository.save(profile);
-        emailService.sendTemporaryPassword(profile.getEmail(), temporaryPassword);
     }
 
     @Override
@@ -533,25 +570,22 @@ public class AuthServiceImpl implements AuthService {
         return String.format("%06d", SECURE_RANDOM.nextInt(1_000_000));
     }
 
-    private String generateTemporaryPassword() {
-        String alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
-        StringBuilder password = new StringBuilder();
-        for (int i = 0; i < 12; i++) {
-            password.append(alphabet.charAt(SECURE_RANDOM.nextInt(alphabet.length())));
+    private String sha256Hex(String value) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(value.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hash);
+        } catch (Exception ex) {
+            throw new IllegalStateException("Cannot hash reset token", ex);
         }
-        return password.toString();
     }
 
     @Override
     public void resendOtp(ResendOtpRequest request) {
         String email = normalizeEmail(request.getEmail());
-        Profile profile = profileRepository.findByEmail(email)
-                .orElseThrow(() -> new BadRequestException("Email không hợp lệ."));
-        
-        if (Boolean.TRUE.equals(profile.getEmailVerified())) {
-            throw new BadRequestException("Tài khoản này đã được xác thực.");
+        if (email == null || !pendingRegistrationService.isPending(email)) {
+            return;
         }
-        
         String newCode = otpService.resendOtp(email);
         emailService.sendEmailVerificationCode(email, newCode);
     }

@@ -38,14 +38,21 @@ public class AuthController {
     @PostMapping("/resend-otp")
     public ResponseEntity<ApiResponse<Object>> resendOtp(@Valid @RequestBody ResendOtpRequest request) {
         authService.resendOtp(request);
-        return ResponseEntity.ok(ApiResponse.success(null, "Verification code was resent to email"));
+        return ResponseEntity.ok(ApiResponse.success(null, "Nếu phiên đăng ký tồn tại, mã xác thực mới đã được gửi."));
     }
 
     @PostMapping("/forgot-password")
     @RateLimit(key = "forgot-password", limit = 3, periodSeconds = 60, type = RateLimitType.IP)
     public ResponseEntity<ApiResponse<Object>> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
         authService.forgotPassword(request);
-        return ResponseEntity.ok(ApiResponse.success(null, "New password was sent to account email"));
+        return ResponseEntity.ok(ApiResponse.success(null, "Nếu email tồn tại trong hệ thống, hướng dẫn đặt lại mật khẩu đã được gửi."));
+    }
+
+    @PostMapping("/reset-password")
+    @RateLimit(key = "reset-password", limit = 5, periodSeconds = 60, type = RateLimitType.IP)
+    public ResponseEntity<ApiResponse<Object>> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        authService.resetPassword(request);
+        return ResponseEntity.ok(ApiResponse.success(null, "Đặt lại mật khẩu thành công."));
     }
 
     @PostMapping("/change-password")

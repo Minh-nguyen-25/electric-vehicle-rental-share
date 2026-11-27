@@ -7,6 +7,7 @@ public interface AuthService {
     AuthResponse login(LoginRequest request);
     AuthResponse verifyEmail(VerifyEmailRequest request);
     void forgotPassword(ForgotPasswordRequest request);
+    void resetPassword(ResetPasswordRequest request);
     void changePassword(ChangePasswordRequest request);
     AuthResponse loginWithOAuth(OAuthLoginRequest request);
     AuthResponse submitOAuthEmail(SubmitOAuthEmailRequest request);

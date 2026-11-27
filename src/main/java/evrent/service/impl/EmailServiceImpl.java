@@ -18,7 +18,7 @@ public class EmailServiceImpl implements EmailService {
     @Override
     public void sendEmailVerificationCode(String to, String code) {
         String subject = "EV Rent - Ma xac thuc email";
-        String body = "Ma xac thuc email cua ban la: " + code + ". Ma co hieu luc trong 10 phut.";
+        String body = "Ma xac thuc email cua ban la: " + code + ". Ma co hieu luc trong 5 phut.";
         send(to, subject, body);
     }
 
@@ -29,10 +29,17 @@ public class EmailServiceImpl implements EmailService {
         send(to, subject, body);
     }
 
+    @Override
+    public void sendPasswordResetToken(String to, String resetToken) {
+        String subject = "EV Rent - Dat lai mat khau";
+        String body = "Ma dat lai mat khau cua ban la: " + resetToken + ". Ma co hieu luc trong 15 phut va chi dung 1 lan.";
+        send(to, subject, body);
+    }
+
     private void send(String to, String subject, String body) {
         JavaMailSender mailSender = mailSenderProvider.getIfAvailable();
         if (mailSender == null) {
-            log.warn("SMTP is not configured. Email to {} with subject '{}': {}", to, subject, body);
+            log.warn("SMTP is not configured. Skipping email dispatch with subject '{}'", subject);
             return;
         }
 

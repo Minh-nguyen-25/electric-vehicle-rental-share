@@ -47,7 +47,7 @@ public class SecurityConfig {
                         // Tracking API - tạm thời permit all để simulator gọi được (sau này thêm JWT)
                         .requestMatchers(POST, "/tracking/location").permitAll()
                         .requestMatchers(POST, "/auth/change-password").authenticated()
-                        .requestMatchers("/auth/register/phone", "/auth/login", "/auth/verify-email", "/auth/resend-otp", "/auth/forgot-password", "/auth/oauth/**").permitAll()
+                        .requestMatchers("/auth/register/phone", "/auth/login", "/auth/verify-email", "/auth/resend-otp", "/auth/forgot-password", "/auth/reset-password", "/auth/oauth/**").permitAll()
                         .requestMatchers("/payments/webhook/bank-transfer").permitAll()
                         .requestMatchers("/api/webhooks/**").permitAll()
                         .requestMatchers(GET, "/vehicles/me").hasAnyRole("OWNER", "ADMIN")
