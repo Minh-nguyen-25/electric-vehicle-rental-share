@@ -10,6 +10,7 @@ import evrent.dto.ConfirmOAuthLinkRequest;
 import evrent.dto.OAuthLoginRequest;
 import evrent.dto.SubmitOAuthEmailRequest;
 import evrent.service.AuthService;
+import org.springframework.beans.factory.annotation.Value;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -20,6 +21,15 @@ import java.util.Map;
 public class OAuthController {
 
     private final AuthService authService;
+
+    @Value("${app.oauth.google.client-id:}")
+    private String googleClientId;
+
+    @Value("${app.oauth.facebook.app-id:}")
+    private String facebookAppId;
+
+    @Value("${app.oauth.redirect-uri:http://localhost:5173/auth/callback}")
+    private String redirectUri;
 
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<AuthResponse>> loginWithOAuth(@Valid @RequestBody OAuthLoginRequest request) {
@@ -48,9 +58,9 @@ public class OAuthController {
     @GetMapping("/config")
     public ResponseEntity<ApiResponse<Map<String, String>>> getOAuthConfig() {
         Map<String, String> config = new HashMap<>();
-        config.put("googleClientId", "123456789012-samplegoogleclientid.apps.googleusercontent.com");
-        config.put("facebookAppId", "987654321098765");
-        config.put("redirectUri", "https://ais-dev-eqdnldug3hdyfjx6yrweqn-958254768736.asia-southeast1.run.app/auth/callback");
+        config.put("googleClientId", googleClientId);
+        config.put("facebookAppId", facebookAppId);
+        config.put("redirectUri", redirectUri);
         return ResponseEntity.ok(ApiResponse.success(config));
     }
 }
