@@ -53,10 +53,11 @@ public class ProfileServiceImpl implements ProfileService {
             }
             profile.setEmail(request.getEmail());
         }
-        if (request.getRole() != null) {
-            if (request.getRole() == evrent.enums.Role.OWNER || securityUtils.isAdmin()) {
-                profile.setRole(request.getRole());
+        if (request.getRole() != null && !request.getRole().equals(profile.getRole())) {
+            if (!securityUtils.isAdmin()) {
+                throw new org.springframework.security.access.AccessDeniedException("Chỉ quản trị viên mới có quyền thay đổi vai trò tài khoản.");
             }
+            profile.setRole(request.getRole());
         }
         if (request.getAvatarUrl() != null) profile.setAvatarUrl(request.getAvatarUrl());
         if (request.getCccdNumber() != null) profile.setCccdNumber(request.getCccdNumber());
@@ -67,7 +68,12 @@ public class ProfileServiceImpl implements ProfileService {
         if (request.getLicenseIssuedDate() != null) profile.setLicenseIssuedDate(request.getLicenseIssuedDate());
         if (request.getTaxCode() != null) profile.setTaxCode(request.getTaxCode());
         if (request.getCompanyName() != null) profile.setCompanyName(request.getCompanyName());
-        if (request.getIsVerified() != null && securityUtils.isAdmin()) profile.setIsVerified(request.getIsVerified());
+        if (request.getIsVerified() != null && !request.getIsVerified().equals(profile.getIsVerified())) {
+            if (!securityUtils.isAdmin()) {
+                throw new org.springframework.security.access.AccessDeniedException("Chỉ quản trị viên mới có quyền thay đổi trạng thái xác minh.");
+            }
+            profile.setIsVerified(request.getIsVerified());
+        }
         if (request.getCccdFrontPath() != null) profile.setCccdFrontPath(request.getCccdFrontPath());
         if (request.getCccdBackPath() != null) profile.setCccdBackPath(request.getCccdBackPath());
         if (request.getLicenseFrontPath() != null) profile.setLicenseFrontPath(request.getLicenseFrontPath());

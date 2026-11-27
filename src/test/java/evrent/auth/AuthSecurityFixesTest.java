@@ -3,6 +3,7 @@ package evrent.auth;
 import evrent.entity.Profile;
 import evrent.entity.UserProvider;
 import evrent.enums.Role;
+import evrent.repository.ProfileRepository;
 import evrent.repository.UserProviderRepository;
 import evrent.support.AbstractIntegrationTest;
 import evrent.support.TestAuthHelper;
@@ -13,6 +14,7 @@ import org.springframework.http.MediaType;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -23,6 +25,9 @@ class AuthSecurityFixesTest extends AbstractIntegrationTest {
 
     @Autowired
     private UserProviderRepository userProviderRepository;
+
+    @Autowired
+    private ProfileRepository profileRepository;
 
     @Test
     void debugCleanupEndpointMustNotExistAndMustNotDeleteProviders() throws Exception {
@@ -107,5 +112,29 @@ class AuthSecurityFixesTest extends AbstractIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(ownerPayload))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void updateCurrentProfileMustNotAllowUserToEscalateRoleToOwnerOrAdmin() throws Exception {
+        Profile renter = testAuthHelper.createUser(Role.USER, true, false, false);
+        String token = testAuthHelper.bearerToken(renter);
+
+        String payload = """
+                {
+                  "fullName": "Escalated User",
+                  "role": "OWNER",
+                  "isVerified": true
+                }
+                """;
+
+        mockMvc.perform(put("/profiles/me")
+                        .header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payload))
+                .andExpect(status().is4xxClientError());
+
+        Profile reloaded = profileRepository.findById(renter.getId()).orElseThrow();
+        assertEquals(Role.USER, reloaded.getRole());
+        assertEquals(false, reloaded.getIsVerified());
     }
 }
