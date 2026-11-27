@@ -104,11 +104,10 @@ public class AuthServiceImpl implements AuthService {
     public AuthResponse verifyEmail(VerifyEmailRequest request) {
         String email = normalizeEmail(request.getEmail());
 
-        // 1. Kiểm tra xem đây có phải tài khoản đã tồn tại trong DB chờ xác thực không (trường hợp cũ)
-        // Nếu tài khoản đã có trong DB và emailVerified=true -> bỏ qua
+        // 1. Không bao giờ cấp JWT nếu email đã tồn tại và đã xác thực trước đó
         Profile existingProfile = profileRepository.findByEmail(email).orElse(null);
         if (existingProfile != null && Boolean.TRUE.equals(existingProfile.getEmailVerified())) {
-            return buildAuthResponse(existingProfile);
+            throw new BadRequestException("Tài khoản này đã được xác thực email. Vui lòng đăng nhập.");
         }
 
         // 2. Đọc thông tin đăng ký pending từ Redis
