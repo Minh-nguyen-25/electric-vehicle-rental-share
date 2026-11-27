@@ -1,15 +1,19 @@
 package evrent.service.impl;
 
-import tools.jackson.databind.ObjectMapper;
 import evrent.dto.PendingRegistration;
 import evrent.exception.BadRequestException;
 import evrent.service.OtpService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Service;
+import tools.jackson.databind.ObjectMapper;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 @Slf4j
@@ -30,11 +34,29 @@ public class OtpServiceImpl implements OtpService {
     private static final long COOLDOWN_TTL_SECONDS = 60;
     private static final int  MAX_ATTEMPTS         = 5;
 
+    private static final String CONSUME_ATTEMPT_LUA =
+            "if redis.call('EXISTS', KEYS[2]) == 0 then " +
+            "    return -2; " +
+            "end; " +
+            "local attempts = redis.call('INCR', KEYS[1]); " +
+            "if attempts == 1 then " +
+            "    redis.call('EXPIRE', KEYS[1], tonumber(ARGV[1])); " +
+            "end; " +
+            "if attempts > tonumber(ARGV[2]) then " +
+            "    redis.call('DEL', KEYS[2]); " +
+            "    redis.call('DEL', KEYS[1]); " +
+            "    return -1; " +
+            "end; " +
+            "return attempts;";
+
+    private final DefaultRedisScript<Long> consumeAttemptScript =
+            new DefaultRedisScript<>(CONSUME_ATTEMPT_LUA, Long.class);
+
     @Override
     public String generateAndSaveOtp(String email) {
         String code = generateSixDigitCode();
 
-        // Cập nhật otpCode bên trong pending key
+        // Cập nhật otpCode bên trong pending key (không reset ATTEMPTS để chống bypass qua resend)
         String raw = redisTemplate.opsForValue().get(PENDING_PREFIX + email);
         if (raw != null) {
             try {
@@ -48,8 +70,6 @@ public class OtpServiceImpl implements OtpService {
             }
         }
 
-        // Reset attempts, đặt cooldown
-        redisTemplate.delete(ATTEMPTS_PREFIX + email);
         redisTemplate.opsForValue().set(COOLDOWN_PREFIX + email, "1", COOLDOWN_TTL_SECONDS, TimeUnit.SECONDS);
 
         return code;
@@ -58,18 +78,17 @@ public class OtpServiceImpl implements OtpService {
     @Override
     public boolean verifyOtp(String email, String inputCode) {
         String attemptsKey = ATTEMPTS_PREFIX + email;
+        String pendingKey = PENDING_PREFIX + email;
 
-        // 1. Kiểm tra số lần nhập sai
-        String attemptsStr = redisTemplate.opsForValue().get(attemptsKey);
-        int attempts = attemptsStr != null ? Integer.parseInt(attemptsStr) : 0;
-        if (attempts >= MAX_ATTEMPTS) {
-            redisTemplate.delete(PENDING_PREFIX + email);
-            redisTemplate.delete(attemptsKey);
+        long attempt = consumeVerificationAttempt(attemptsKey, pendingKey, PENDING_TTL_SECONDS, MAX_ATTEMPTS);
+        if (attempt == -2L) {
+            throw new BadRequestException("Phiên đăng ký đã hết hạn. Vui lòng đăng ký lại.");
+        }
+        if (attempt == -1L) {
             throw new BadRequestException("Bạn đã nhập sai quá " + MAX_ATTEMPTS + " lần. Phiên đăng ký đã bị hủy, vui lòng đăng ký lại.");
         }
 
-        // 2. Đọc OTP từ pending key
-        String raw = redisTemplate.opsForValue().get(PENDING_PREFIX + email);
+        String raw = redisTemplate.opsForValue().get(pendingKey);
         if (raw == null) {
             throw new BadRequestException("Phiên đăng ký đã hết hạn. Vui lòng đăng ký lại.");
         }
@@ -82,15 +101,39 @@ public class OtpServiceImpl implements OtpService {
             throw new BadRequestException("Lỗi đọc thông tin xác thực. Vui lòng thử lại.");
         }
 
-        // 3. So sánh OTP
-        if (!inputCode.equals(savedCode)) {
-            redisTemplate.opsForValue().increment(attemptsKey);
-            redisTemplate.expire(attemptsKey, PENDING_TTL_SECONDS, TimeUnit.SECONDS);
-            int remaining = MAX_ATTEMPTS - (attempts + 1);
+        if (!constantTimeEquals(inputCode, savedCode)) {
+            if (attempt >= MAX_ATTEMPTS) {
+                redisTemplate.delete(pendingKey);
+                redisTemplate.delete(attemptsKey);
+                throw new BadRequestException("Bạn đã nhập sai quá " + MAX_ATTEMPTS + " lần. Phiên đăng ký đã bị hủy, vui lòng đăng ký lại.");
+            }
+            long remaining = MAX_ATTEMPTS - attempt;
             throw new BadRequestException("Mã OTP không chính xác. Bạn còn " + remaining + " lần thử.");
         }
 
         return true;
+    }
+
+    @Override
+    public long consumeVerificationAttempt(String attemptsKey, String sessionKey, long ttlSeconds, int maxAttempts) {
+        Long result = redisTemplate.execute(
+                consumeAttemptScript,
+                List.of(attemptsKey, sessionKey),
+                String.valueOf(ttlSeconds),
+                String.valueOf(maxAttempts)
+        );
+        return result != null ? result : -2L;
+    }
+
+    @Override
+    public boolean constantTimeEquals(String left, String right) {
+        if (left == null || right == null) {
+            return false;
+        }
+        return MessageDigest.isEqual(
+                left.getBytes(StandardCharsets.UTF_8),
+                right.getBytes(StandardCharsets.UTF_8)
+        );
     }
 
     @Override

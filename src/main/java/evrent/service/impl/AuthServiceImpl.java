@@ -36,7 +36,11 @@ public class AuthServiceImpl implements AuthService {
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private static final long JWT_EXPIRES_IN_DAYS = 7;
     private static final String OAUTH_LINK_PREFIX = "oauth:link:pending:";
+    private static final String OAUTH_LINK_COOLDOWN_PREFIX = "oauth:link:cooldown:";
+    private static final String OAUTH_LINK_ATTEMPTS_PREFIX = "oauth:link:attempts:";
     private static final long OAUTH_LINK_TTL_SECONDS = 300; // 5 phút
+    private static final long OAUTH_LINK_COOLDOWN_SECONDS = 60;
+    private static final int OAUTH_LINK_MAX_ATTEMPTS = 5;
 
     private final ProfileRepository profileRepository;
     private final UserProviderRepository userProviderRepository;
@@ -341,6 +345,8 @@ public class AuthServiceImpl implements AuthService {
         try {
             String json = objectMapper.writeValueAsString(pendingNewUser);
             redisTemplate.opsForValue().set(OAUTH_LINK_PREFIX + email, json, OAUTH_LINK_TTL_SECONDS, TimeUnit.SECONDS);
+            redisTemplate.delete(OAUTH_LINK_ATTEMPTS_PREFIX + email);
+            redisTemplate.opsForValue().set(OAUTH_LINK_COOLDOWN_PREFIX + email, "1", OAUTH_LINK_COOLDOWN_SECONDS, TimeUnit.SECONDS);
         } catch (Exception e) {
             throw new RuntimeException("Lỗi lưu trữ phiên xác thực email.", e);
         }
@@ -374,6 +380,8 @@ public class AuthServiceImpl implements AuthService {
         try {
             String json = objectMapper.writeValueAsString(pendingLink);
             redisTemplate.opsForValue().set(OAUTH_LINK_PREFIX + email, json, OAUTH_LINK_TTL_SECONDS, TimeUnit.SECONDS);
+            redisTemplate.delete(OAUTH_LINK_ATTEMPTS_PREFIX + email);
+            redisTemplate.opsForValue().set(OAUTH_LINK_COOLDOWN_PREFIX + email, "1", OAUTH_LINK_COOLDOWN_SECONDS, TimeUnit.SECONDS);
         } catch (Exception e) {
             throw new RuntimeException("Lỗi lưu trữ phiên xác thực liên kết.", e);
         }
@@ -393,6 +401,21 @@ public class AuthServiceImpl implements AuthService {
     public AuthResponse confirmOAuthLink(ConfirmOAuthLinkRequest request) {
         String email = normalizeEmail(request.getEmail());
         String key = OAUTH_LINK_PREFIX + email;
+        String attemptsKey = OAUTH_LINK_ATTEMPTS_PREFIX + email;
+
+        long attempt = otpService.consumeVerificationAttempt(
+                attemptsKey,
+                key,
+                OAUTH_LINK_TTL_SECONDS,
+                OAUTH_LINK_MAX_ATTEMPTS
+        );
+        if (attempt == -2L) {
+            throw new BadRequestException("Phiên xác thực liên kết tài khoản đã hết hạn hoặc không tồn tại. Vui lòng đăng nhập lại.");
+        }
+        if (attempt == -1L) {
+            throw new BadRequestException("Bạn đã nhập sai OTP quá " + OAUTH_LINK_MAX_ATTEMPTS + " lần. Phiên xác thực đã bị hủy, vui lòng đăng nhập lại.");
+        }
+
         String raw = redisTemplate.opsForValue().get(key);
         if (raw == null) {
             throw new BadRequestException("Phiên xác thực liên kết tài khoản đã hết hạn hoặc không tồn tại. Vui lòng đăng nhập lại.");
@@ -405,8 +428,15 @@ public class AuthServiceImpl implements AuthService {
             throw new BadRequestException("Lỗi phân tích dữ liệu phiên xác thực. Vui lòng thử lại.");
         }
 
-        if (!request.getCode().trim().equals(pending.getOtpCode())) {
-            throw new BadRequestException("Mã OTP không chính xác. Vui lòng kiểm tra lại.");
+        String submittedCode = request.getCode() != null ? request.getCode().trim() : "";
+        if (!otpService.constantTimeEquals(submittedCode, pending.getOtpCode())) {
+            if (attempt >= OAUTH_LINK_MAX_ATTEMPTS) {
+                redisTemplate.delete(key);
+                redisTemplate.delete(attemptsKey);
+                throw new BadRequestException("Bạn đã nhập sai OTP quá " + OAUTH_LINK_MAX_ATTEMPTS + " lần. Phiên xác thực đã bị hủy, vui lòng đăng nhập lại.");
+            }
+            long remaining = OAUTH_LINK_MAX_ATTEMPTS - attempt;
+            throw new BadRequestException("Mã OTP không chính xác. Bạn còn " + remaining + " lần thử.");
         }
 
         Profile profile;
@@ -444,6 +474,8 @@ public class AuthServiceImpl implements AuthService {
 
         // Xóa key Redis sau khi xác thực thành công
         redisTemplate.delete(key);
+        redisTemplate.delete(attemptsKey);
+        redisTemplate.delete(OAUTH_LINK_COOLDOWN_PREFIX + email);
         if (pending.getProviderId() != null) {
             redisTemplate.delete("oauth:pending_missing_email:" + pending.getProvider() + ":" + pending.getProviderId());
         }
@@ -454,6 +486,12 @@ public class AuthServiceImpl implements AuthService {
     @Override
     public void resendOAuthLinkOtp(String email) {
         String normalizedEmail = normalizeEmail(email);
+        String cooldownKey = OAUTH_LINK_COOLDOWN_PREFIX + normalizedEmail;
+        if (Boolean.TRUE.equals(redisTemplate.hasKey(cooldownKey))) {
+            Long expire = redisTemplate.getExpire(cooldownKey, TimeUnit.SECONDS);
+            throw new BadRequestException("Vui lòng đợi " + (expire != null ? expire : OAUTH_LINK_COOLDOWN_SECONDS) + " giây để yêu cầu mã mới.");
+        }
+
         String key = OAUTH_LINK_PREFIX + normalizedEmail;
         String raw = redisTemplate.opsForValue().get(key);
         if (raw == null) {
@@ -465,7 +503,10 @@ public class AuthServiceImpl implements AuthService {
             String newOtp = generateSixDigitCode();
             pending.setOtpCode(newOtp);
             String json = objectMapper.writeValueAsString(pending);
-            redisTemplate.opsForValue().set(key, json, OAUTH_LINK_TTL_SECONDS, TimeUnit.SECONDS);
+            Long remainingTtl = redisTemplate.getExpire(key, TimeUnit.SECONDS);
+            long ttl = (remainingTtl != null && remainingTtl > 0) ? remainingTtl : OAUTH_LINK_TTL_SECONDS;
+            redisTemplate.opsForValue().set(key, json, ttl, TimeUnit.SECONDS);
+            redisTemplate.opsForValue().set(cooldownKey, "1", OAUTH_LINK_COOLDOWN_SECONDS, TimeUnit.SECONDS);
 
             emailService.sendEmailVerificationCode(normalizedEmail, newOtp);
         } catch (BadRequestException ex) {
