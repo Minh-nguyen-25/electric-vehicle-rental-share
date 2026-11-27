@@ -59,4 +59,53 @@ class AuthSecurityFixesTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.data").doesNotExist());
     }
+
+    @Test
+    void registerWithPhoneMustRejectAdminRoleMassAssignment() throws Exception {
+        String payload = """
+                {
+                  "fullName": "Attacker",
+                  "phone": "0999888777",
+                  "email": "attacker-admin@evrent.test",
+                  "password": "Password@123",
+                  "role": "ADMIN"
+                }
+                """;
+
+        mockMvc.perform(post("/auth/register/phone")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payload))
+                .andExpect(status().is4xxClientError());
+    }
+
+    @Test
+    void registerWithPhoneAllowsUserAndOwnerRoles() throws Exception {
+        String userPayload = """
+                {
+                  "fullName": "Normal User",
+                  "phone": "0911222333",
+                  "email": "normal-user-reg@evrent.test",
+                  "password": "Password@123",
+                  "role": "USER"
+                }
+                """;
+        mockMvc.perform(post("/auth/register/phone")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(userPayload))
+                .andExpect(status().isOk());
+
+        String ownerPayload = """
+                {
+                  "fullName": "Normal Owner",
+                  "phone": "0911222444",
+                  "email": "normal-owner-reg@evrent.test",
+                  "password": "Password@123",
+                  "role": "OWNER"
+                }
+                """;
+        mockMvc.perform(post("/auth/register/phone")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(ownerPayload))
+                .andExpect(status().isOk());
+    }
 }

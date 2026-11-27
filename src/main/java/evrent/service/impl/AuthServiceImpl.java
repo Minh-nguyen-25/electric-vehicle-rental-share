@@ -62,6 +62,12 @@ public class AuthServiceImpl implements AuthService {
             throw new BadRequestException("Email này đã được đăng ký. Vui lòng đăng nhập hoặc sử dụng email khác.");
         }
 
+        // 1b. Chỉ cho phép đăng ký vai trò USER hoặc OWNER (cấm đăng ký ADMIN)
+        Role requestedRole = request.getRole() != null ? request.getRole() : Role.USER;
+        if (requestedRole == Role.ADMIN) {
+            throw new BadRequestException("Không được phép đăng ký với vai trò quản trị viên.");
+        }
+
         // 2. Sinh OTP và tạo pending registration
         String otpCode = ((OtpServiceImpl) otpService).generateSixDigitCode();
         PendingRegistration pending = new PendingRegistration(
@@ -69,7 +75,7 @@ public class AuthServiceImpl implements AuthService {
                 request.getPhone(),
                 email,
                 passwordEncoder.encode(request.getPassword()),
-                request.getRole() != null ? request.getRole() : Role.USER,
+                requestedRole,
                 otpCode
         );
 
@@ -117,13 +123,14 @@ public class AuthServiceImpl implements AuthService {
         // 3. Xác thực OTP (ném lỗi nếu sai/hết hạn/quá số lần)
         otpService.verifyOtp(email, request.getCode());
 
-        // 4. OTP đúng -> Tạo Profile trong DB lần đầu tiên
+        // 4. OTP đúng -> Tạo Profile trong DB lần đầu tiên (defense-in-depth: không bao giờ tạo ADMIN qua luồng đăng ký)
+        Role safeRole = (pending.getRole() == Role.OWNER) ? Role.OWNER : Role.USER;
         Profile profile = Profile.builder()
                 .fullName(pending.getFullName())
                 .phone(pending.getPhone())
                 .email(pending.getEmail())
                 .passwordHash(pending.getPasswordHash())
-                .role(pending.getRole() != null ? pending.getRole() : Role.USER)
+                .role(safeRole)
                 .authProvider("LOCAL")
                 .isVerified(false)
                 .emailVerified(true) // Đã xác thực ngay khi tạo
