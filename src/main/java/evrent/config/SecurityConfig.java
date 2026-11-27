@@ -50,13 +50,13 @@ public class SecurityConfig {
                         .requestMatchers("/auth/register/phone", "/auth/login", "/auth/verify-email", "/auth/resend-otp", "/auth/forgot-password", "/auth/oauth/**").permitAll()
                         .requestMatchers("/payments/webhook/bank-transfer").permitAll()
                         .requestMatchers("/api/webhooks/**").permitAll()
-                        .requestMatchers(GET, "/vehicles", "/vehicles/*").permitAll()
+                        .requestMatchers(GET, "/vehicles/me").hasAnyRole("OWNER", "ADMIN")
+                        .requestMatchers(GET, "/vehicles", "/vehicles/nearby", "/vehicles/*").permitAll()
                         .requestMatchers(GET, "/rentals/vehicle/*/booked-slots").permitAll()
                         .requestMatchers(GET, "/profiles/me", "/profiles/*").authenticated()
                         .requestMatchers(PUT, "/profiles/me").authenticated()
                         .requestMatchers(GET, "/profiles").hasRole("ADMIN")
                         .requestMatchers(PUT, "/profiles/*").hasRole("ADMIN")
-                        .requestMatchers(GET, "/vehicles/me").hasAnyRole("OWNER", "ADMIN")
                         .requestMatchers(POST, "/vehicles").hasAnyRole("OWNER", "ADMIN")
                         .requestMatchers(PUT, "/vehicles/*").hasAnyRole("OWNER", "ADMIN")
                         .requestMatchers(PATCH, "/vehicles/*/status", "/vehicles/*/telemetry").hasAnyRole("OWNER", "ADMIN")
@@ -78,6 +78,7 @@ public class SecurityConfig {
                         .requestMatchers(GET, "/uploads/**").permitAll()
                         
                         // Trip Sharing (Ride Sharing) Routes
+                        .requestMatchers(GET, "/trip-posts/me").authenticated()
                         .requestMatchers(GET, "/trip-posts/search", "/trip-posts/*").permitAll()
                         .requestMatchers(GET, "/trip-locations/public/**").permitAll()
                         .requestMatchers("/trip-posts/**", "/trip-bookings/**", "/trip-interactions/**", "/trip-locations/**").authenticated()
