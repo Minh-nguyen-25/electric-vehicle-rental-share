@@ -16,7 +16,9 @@ import evrent.enums.PaymentStatus;
 import evrent.enums.PaymentType;
 import evrent.enums.RentalStatus;
 import evrent.enums.VehicleStatus;
+import evrent.domain.RentalStateMachine;
 import evrent.exception.BadRequestException;
+import evrent.exception.ConflictException;
 import evrent.exception.ResourceNotFoundException;
 import evrent.repository.PaymentRepository;
 import evrent.repository.ProfileRepository;
@@ -69,8 +71,8 @@ public class PaymentServiceImpl implements PaymentService {
         if (!securityUtils.isAdmin() && !rental.getUserId().equals(securityUtils.currentProfileId())) {
             throw new AccessDeniedException("Chỉ người đặt xe mới có thể chọn phương thức thanh toán.");
         }
-        if (rental.getStatus() != RentalStatus.APPROVED && rental.getStatus() != RentalStatus.AWAITING_PAYMENT && rental.getStatus() != RentalStatus.PENDING_APPROVAL) {
-            throw new BadRequestException("Đơn thuê phải được duyệt trước khi thanh toán.");
+        if (rental.getStatus() != RentalStatus.APPROVED && rental.getStatus() != RentalStatus.AWAITING_PAYMENT) {
+            throw new ConflictException("Đơn thuê phải được chủ xe duyệt trước khi thanh toán.");
         }
 
         Payment existing = paymentRepository.findByRentalId(rentalId).orElse(null);
@@ -104,13 +106,12 @@ public class PaymentServiceImpl implements PaymentService {
             qrContent = qrPaymentData.qrCode();
             qrImageUrl = qrPaymentData.qrDataUrl();
             method = PaymentMethod.BANK_TRANSFER;
-            rental.setStatus(RentalStatus.AWAITING_PAYMENT);
+            if (rental.getStatus() != RentalStatus.AWAITING_PAYMENT) {
+                RentalStateMachine.assertTransition(rental.getStatus(), RentalStatus.AWAITING_PAYMENT);
+                rental.setStatus(RentalStatus.AWAITING_PAYMENT);
+            }
         } else if (method == PaymentMethod.CASH) {
-            rental.setStatus(RentalStatus.ACTIVE);
-            vehicleRepository.findById(rental.getVehicleId()).ifPresent(v -> {
-                v.setStatus(VehicleStatus.RENTED);
-                vehicleRepository.save(v);
-            });
+            // Tiền mặt: đơn giữ nguyên trạng thái, chủ xe xác nhận khi giao xe (POST /payments/{id}/confirm).
         } else {
             throw new BadRequestException("Chỉ hỗ trợ thanh toán bằng chuyển khoản, mã QR hoặc tiền mặt.");
         }
@@ -138,6 +139,8 @@ public class PaymentServiceImpl implements PaymentService {
         Rental rental = rentalRepository.findById(rentalId)
                 .orElseThrow(() -> new ResourceNotFoundException("Rental not found with id: " + rentalId));
         ensureRentalOwnerOrAdmin(rental);
+
+        RentalStateMachine.assertTransition(rental.getStatus(), RentalStatus.ACTIVE);
 
         payment.setStatus(PaymentStatus.COMPLETED);
         payment.setPaidAt(LocalDateTime.now());
@@ -170,6 +173,7 @@ public class PaymentServiceImpl implements PaymentService {
         payment = paymentRepository.save(payment);
 
         rentalRepository.findById(payment.getRentalId()).ifPresent(rental -> {
+            RentalStateMachine.assertTransition(rental.getStatus(), RentalStatus.ACTIVE);
             rental.setStatus(RentalStatus.ACTIVE);
             rentalRepository.save(rental);
             vehicleRepository.findById(rental.getVehicleId()).ifPresent(v -> {

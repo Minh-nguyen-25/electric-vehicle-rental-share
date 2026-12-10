@@ -35,6 +35,7 @@ public class RentalTimeoutService {
 
         for (Rental rental : expiredRentals) {
             log.info("Cancelling expired rental: {}", rental.getId());
+            evrent.domain.RentalStateMachine.assertTransition(rental.getStatus(), RentalStatus.CANCELLED);
             rental.setStatus(RentalStatus.CANCELLED);
             rentalRepository.save(rental);
 

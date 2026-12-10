@@ -1,6 +1,7 @@
 package evrent.service.impl;
 
 import evrent.dto.ApproveRentalRequest;
+import evrent.domain.RentalStateMachine;
 import evrent.exception.BadRequestException;
 import evrent.security.SecurityUtils;
 import lombok.RequiredArgsConstructor;
@@ -152,7 +153,7 @@ public class RentalServiceImpl implements RentalService {
                 .depositAmount(depositAmount)
                 .couponCode(normalizeCouponCode(request.getCouponCode()))
                 .discountAmount(discountAmount)
-                .status(RentalStatus.AWAITING_PAYMENT)
+                .status(RentalStatus.PENDING_APPROVAL)
                 .notes(request.getNotes())
                 .build();
 
@@ -171,9 +172,7 @@ public class RentalServiceImpl implements RentalService {
     public Rental approveRental(UUID id, ApproveRentalRequest request) {
         Rental rental = getRentalById(id);
         ensureRentalOwnerOrAdmin(rental);
-        if (rental.getStatus() != RentalStatus.PENDING_APPROVAL && rental.getStatus() != RentalStatus.PENDING) {
-            throw new BadRequestException("Chỉ có thể duyệt đơn thuê đang chờ xử lý.");
-        }
+        RentalStateMachine.assertTransition(rental.getStatus(), RentalStatus.APPROVED);
 
         Vehicle vehicle = vehicleRepository.findById(rental.getVehicleId())
                 .orElseThrow(() -> new ResourceNotFoundException("Vehicle not found with id: " + rental.getVehicleId()));
@@ -200,6 +199,7 @@ public class RentalServiceImpl implements RentalService {
     public Rental rejectRental(UUID id, String reason) {
         Rental rental = getRentalById(id);
         ensureRentalOwnerOrAdmin(rental);
+        RentalStateMachine.assertTransition(rental.getStatus(), RentalStatus.REJECTED);
         rental.setStatus(RentalStatus.REJECTED);
         if (reason != null && !reason.isBlank()) {
             rental.setNotes(reason);
@@ -211,6 +211,7 @@ public class RentalServiceImpl implements RentalService {
     public Rental updateRentalStatus(UUID id, RentalStatus status) {
         Rental rental = getRentalById(id);
         ensureRentalOwnerOrAdmin(rental);
+        RentalStateMachine.assertTransition(rental.getStatus(), status);
         rental.setStatus(status);
 
         if (status == RentalStatus.ACTIVE) {
@@ -352,9 +353,6 @@ public class RentalServiceImpl implements RentalService {
             throw new BadRequestException("Đơn đặt xe chưa ở trạng thái chờ thanh toán.");
         }
         
-        rental.setStatus(RentalStatus.PENDING_APPROVAL);
-        rentalRepository.save(rental);
-
         String message = String.format("Xe %s %s đã được đặt và thanh toán. Vui lòng kiểm tra và xác nhận.", 
                 rental.getVehicle().getBrand(), rental.getVehicle().getModel());
         
@@ -385,6 +383,7 @@ public class RentalServiceImpl implements RentalService {
             throw new BadRequestException("Mã đơn hàng không chính xác.");
         }
 
+        RentalStateMachine.assertTransition(rental.getStatus(), RentalStatus.APPROVED);
         rental.setStatus(RentalStatus.APPROVED);
         rentalRepository.save(rental);
 
@@ -456,10 +455,7 @@ public class RentalServiceImpl implements RentalService {
             throw new AccessDeniedException("Bạn không có quyền huỷ đơn thuê này.");
         }
         
-        if (rental.getStatus() != RentalStatus.AWAITING_PAYMENT && rental.getStatus() != RentalStatus.PENDING_APPROVAL) {
-            throw new BadRequestException("Không thể huỷ đơn thuê ở trạng thái này.");
-        }
-        
+        RentalStateMachine.assertTransition(rental.getStatus(), RentalStatus.CANCELLED);
         rental.setStatus(RentalStatus.CANCELLED);
         rental = rentalRepository.save(rental);
         
@@ -485,9 +481,7 @@ public class RentalServiceImpl implements RentalService {
             throw new AccessDeniedException("Bạn không có quyền thao tác trên đơn thuê này.");
         }
         
-        if (rental.getStatus() != RentalStatus.APPROVED) {
-            throw new BadRequestException("Không thể trả xe vì xe không ở trạng thái đang được thuê.");
-        }
+        RentalStateMachine.assertTransition(rental.getStatus(), RentalStatus.COMPLETED);
         
         LocalDateTime now = LocalDateTime.now();
         rental.setActualReturnTime(now);

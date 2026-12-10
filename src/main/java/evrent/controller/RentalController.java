@@ -56,7 +56,7 @@ public class RentalController {
             @Valid @RequestBody CreateRentalRequest request) {
         RentalService.RentalBookingResult result = rentalService.createRental(request);
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success(result, "Rental request created and waiting for owner approval"));
+                .body(ApiResponse.success(result, "Yêu cầu thuê xe đã được tạo, vui lòng chờ chủ xe duyệt"));
     }
 
     @PutMapping("/{id}")
