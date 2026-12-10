@@ -165,13 +165,39 @@ class BankTransferWebhookTest extends AbstractIntegrationTest {
         Payment p = newPayment(RentalStatus.AWAITING_PAYMENT);
         String txId = tx();
         send(p, txId, p.getAmount() - 1, SECRET).andExpect(status().isOk());
-        Payment after = paymentRepository.findById(p.getId()).orElseThrow();
-        assertEquals(PaymentStatus.REFUND_REQUIRED, after.getStatus());
-        assertEquals(p.getAmount() - 1, after.getAmount());
-        assertEquals(txId, after.getTransactionId());
+        Payment primary = paymentRepository.findById(p.getId()).orElseThrow();
+        assertEquals(PaymentStatus.PENDING, primary.getStatus());
+        assertEquals(p.getReferenceCode(), primary.getReferenceCode());
+        assertEquals(p.getAmount(), primary.getAmount());
+        assertNull(primary.getTransactionId());
+        List<Payment> refunds = paymentRepository.findAll().stream()
+                .filter(x -> x.getRentalId().equals(p.getRentalId()) && !x.getId().equals(p.getId())).toList();
+        assertEquals(1, refunds.size());
+        assertEquals(PaymentStatus.REFUND_REQUIRED, refunds.get(0).getStatus());
+        assertEquals(p.getAmount() - 1, refunds.get(0).getAmount());
+        assertEquals(txId, refunds.get(0).getTransactionId());
+        assertNull(refunds.get(0).getReferenceCode());
         assertEquals(RentalStatus.AWAITING_PAYMENT,
                 rentalRepository.findById(p.getRentalId()).orElseThrow().getStatus());
         assertEquals(1, refundNotifications(p, admin));
+        assertEquals(1, notificationRepository.findAll().stream()
+                .filter(n -> "PAYMENT_AMOUNT_MISMATCH".equals(n.getType()) && p.getUserId().equals(n.getUserId()))
+                .count());
+    }
+
+    @Test
+    void correctTransferAfterMismatchCompletesRental() throws Exception {
+        Payment p = newPayment(RentalStatus.AWAITING_PAYMENT);
+        send(p, tx(), p.getAmount() - 1, SECRET).andExpect(status().isOk());
+        String good = tx();
+        send(p, good, p.getAmount(), SECRET).andExpect(status().isOk());
+        Payment primary = paymentRepository.findById(p.getId()).orElseThrow();
+        assertEquals(PaymentStatus.COMPLETED, primary.getStatus());
+        assertEquals(good, primary.getTransactionId());
+        assertEquals(RentalStatus.ACTIVE, rentalRepository.findById(p.getRentalId()).orElseThrow().getStatus());
+        assertEquals(1, paymentRepository.findAll().stream()
+                .filter(x -> x.getRentalId().equals(p.getRentalId())
+                        && x.getStatus() == PaymentStatus.REFUND_REQUIRED).count());
     }
 
     @Test
@@ -189,7 +215,8 @@ class BankTransferWebhookTest extends AbstractIntegrationTest {
     @Test
     void reselectingPaymentAfterRefundRequiredKeepsFlag() throws Exception {
         Payment p = newPayment(RentalStatus.AWAITING_PAYMENT);
-        send(p, tx(), p.getAmount() - 1, SECRET).andExpect(status().isOk());
+        p.setStatus(PaymentStatus.REFUND_REQUIRED);
+        paymentRepository.save(p);
         Mockito.when(vietQRClient.generatePaymentQr(ArgumentMatchers.any(), ArgumentMatchers.any(),
                 ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any()))
                 .thenReturn(new VietQRClient.VietQRPaymentData("qr", "data:qr"));
@@ -200,11 +227,14 @@ class BankTransferWebhookTest extends AbstractIntegrationTest {
                         .content("{\"method\":\"BANK_TRANSFER\"}"))
                 .andExpect(status().isOk());
 
-        assertEquals(PaymentStatus.REFUND_REQUIRED, paymentRepository.findById(p.getId()).orElseThrow().getStatus());
+        Payment flagged = paymentRepository.findById(p.getId()).orElseThrow();
+        assertEquals(PaymentStatus.REFUND_REQUIRED, flagged.getStatus());
+        assertNull(flagged.getReferenceCode());
         List<Payment> rows = paymentRepository.findAll().stream()
                 .filter(x -> x.getRentalId().equals(p.getRentalId())).toList();
         assertEquals(2, rows.size());
-        assertEquals(1, rows.stream().filter(x -> x.getStatus() == PaymentStatus.PENDING).count());
+        assertEquals(1, rows.stream().filter(x -> x.getStatus() == PaymentStatus.PENDING
+                && p.getReferenceCode().equals(x.getReferenceCode())).count());
     }
 
     @Test

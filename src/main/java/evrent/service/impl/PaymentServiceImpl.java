@@ -201,28 +201,17 @@ public class PaymentServiceImpl implements PaymentService {
         // Double payment: already settled (or already flagged) under another transaction. Keep the first
         // record untouched and log the extra transfer as its own REFUND_REQUIRED row (actual amount received).
         if (payment.getStatus() == PaymentStatus.COMPLETED || payment.getStatus() == PaymentStatus.REFUND_REQUIRED) {
-            Payment duplicate = Payment.builder()
-                    .rentalId(payment.getRentalId())
-                    .userId(payment.getUserId())
-                    .amount(request.getAmount())
-                    .method(PaymentMethod.BANK_TRANSFER)
-                    .paymentType(PaymentType.RENTAL)
-                    .transferContent(payment.getTransferContent())
-                    .transactionId(request.getTransactionId())
-                    .status(PaymentStatus.REFUND_REQUIRED)
-                    .paidAt(LocalDateTime.now())
-                    .build();
-            duplicate = paymentRepository.saveAndFlush(duplicate);
+            Payment duplicate = saveRefundRecord(payment, request);
             notifyAdminsRefundRequired(duplicate, "Khách chuyển khoản trùng cho đơn thuê đã thanh toán");
             return duplicate;
         }
 
         Rental rental = rentalRepository.findById(payment.getRentalId()).orElse(null);
-        payment.setTransactionId(request.getTransactionId());
-        payment.setPaidAt(LocalDateTime.now());
 
         // Late payment: the rental is no longer waiting for money (cancelled, expired, ...). Do not touch it.
         if (rental == null || rental.getStatus() != RentalStatus.AWAITING_PAYMENT) {
+            payment.setTransactionId(request.getTransactionId());
+            payment.setPaidAt(LocalDateTime.now());
             payment.setAmount(request.getAmount());
             payment.setStatus(PaymentStatus.REFUND_REQUIRED);
             payment = paymentRepository.saveAndFlush(payment);
@@ -230,15 +219,23 @@ public class PaymentServiceImpl implements PaymentService {
             return payment;
         }
 
-        // Wrong amount: the money arrived but does not settle the rental. Flag for refund, keep rental waiting.
+        // Wrong amount: the money arrived but does not settle the rental. Keep the payment PENDING (same QR,
+        // same expected amount) so a corrected transfer still completes it; log this transfer for refund.
         if (!payment.getAmount().equals(request.getAmount())) {
-            payment.setAmount(request.getAmount());
-            payment.setStatus(PaymentStatus.REFUND_REQUIRED);
-            payment = paymentRepository.saveAndFlush(payment);
-            notifyAdminsRefundRequired(payment, "Số tiền chuyển khoản không khớp với số tiền thanh toán");
-            return payment;
+            payment.setTransactionId(null);
+            payment.setPaidAt(null);
+            Payment refund = saveRefundRecord(payment, request);
+            notifyAdminsRefundRequired(refund, "Số tiền chuyển khoản không khớp với số tiền thanh toán");
+            notificationService.createNotification(payment.getUserId(), "Số tiền chuyển khoản không đúng",
+                    String.format("Số tiền bạn chuyển (%d VND) không đúng. Khoản này sẽ được hoàn lại. "
+                            + "Vui lòng chuyển khoản chính xác %d VND để thanh toán đơn thuê.",
+                            request.getAmount(), payment.getAmount()),
+                    "PAYMENT_AMOUNT_MISMATCH", refund.getId().toString());
+            return refund;
         }
 
+        payment.setTransactionId(request.getTransactionId());
+        payment.setPaidAt(LocalDateTime.now());
         payment.setStatus(PaymentStatus.COMPLETED);
         payment = paymentRepository.saveAndFlush(payment);
 
@@ -250,6 +247,21 @@ public class PaymentServiceImpl implements PaymentService {
             vehicleRepository.save(v);
         });
         return payment;
+    }
+
+    /** Separate REFUND_REQUIRED record (no reference code) for a transfer that must be refunded. */
+    private Payment saveRefundRecord(Payment base, BankTransferWebhookRequest request) {
+        return paymentRepository.saveAndFlush(Payment.builder()
+                .rentalId(base.getRentalId())
+                .userId(base.getUserId())
+                .amount(request.getAmount())
+                .method(PaymentMethod.BANK_TRANSFER)
+                .paymentType(PaymentType.RENTAL)
+                .transferContent(base.getTransferContent())
+                .transactionId(request.getTransactionId())
+                .status(PaymentStatus.REFUND_REQUIRED)
+                .paidAt(LocalDateTime.now())
+                .build());
     }
 
     private void notifyAdminsRefundRequired(Payment payment, String reason) {
