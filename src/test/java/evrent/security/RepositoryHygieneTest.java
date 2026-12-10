@@ -3,11 +3,13 @@ package evrent.security;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -60,6 +62,25 @@ class RepositoryHygieneTest {
         assertFalse(Files.exists(Path.of("ClearDb.class")), "ClearDb.class must be removed");
         assertFalse(Files.exists(Path.of("dump.rdb")), "dump.rdb must be removed");
         assertFalse(Files.exists(Path.of("evrent.db")), "evrent.db must be removed");
+    }
+
+    @Test
+    void noScratchOrBackupFilesTracked() throws IOException, InterruptedException {
+        Process process = new ProcessBuilder("git", "ls-files")
+                .redirectErrorStream(false)
+                .start();
+        List<String> tracked = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8)
+                .lines()
+                .toList();
+        assertEquals(0, process.waitFor(), "git ls-files must succeed");
+
+        for (String file : tracked) {
+            assertFalse(file.matches(".*\\.orig$"), "Backup file must not be tracked: " + file);
+            assertFalse(file.startsWith("EVRENT/"), "Scratch tree must not be tracked: " + file);
+            assertFalse(file.matches("^test-.*\\.js$"), "Scratch script must not be tracked: " + file);
+            assertFalse(file.equals("frontend/test_routes.py"), "Scratch script must not be tracked: " + file);
+            assertFalse(file.contains(".venv/"), "Virtualenv must not be tracked: " + file);
+        }
     }
 
     @Test

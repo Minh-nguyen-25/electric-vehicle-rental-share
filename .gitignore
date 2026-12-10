@@ -62,3 +62,8 @@ dist/
 *.db
 *.class
 uploads/
+
+### Backup & local build artifacts ###
+*.orig
+docs/video/**/.venv/
+docs/video/**/build/
