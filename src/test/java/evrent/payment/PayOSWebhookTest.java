@@ -1,0 +1,165 @@
+package evrent.payment;
+
+import evrent.entity.CommissionInvoice;
+import evrent.entity.Notification;
+import evrent.entity.Profile;
+import evrent.enums.CommissionStatus;
+import evrent.integration.payos.PayOSSignatureVerifier;
+import evrent.repository.CommissionInvoiceRepository;
+import evrent.repository.NotificationRepository;
+import evrent.support.AbstractIntegrationTest;
+import evrent.support.TestAuthHelper;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.ResultActions;
+import tools.jackson.databind.ObjectMapper;
+
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+class PayOSWebhookTest extends AbstractIntegrationTest {
+
+    @Autowired private CommissionInvoiceRepository invoiceRepository;
+    @Autowired private NotificationRepository notificationRepository;
+    @Autowired private TestAuthHelper authHelper;
+    @Autowired private PayOSSignatureVerifier verifier;
+    @Autowired private ObjectMapper objectMapper;
+    @Value("${payos.checksum-key}") private String checksumKey;
+
+    private CommissionInvoice newInvoice(long amount) {
+        Profile owner = authHelper.createVerifiedOwner();
+        return invoiceRepository.save(CommissionInvoice.builder()
+                .ownerId(owner.getId())
+                .month(ThreadLocalRandom.current().nextInt(1, 13))
+                .year(2000 + ThreadLocalRandom.current().nextInt(0, 1000))
+                .totalRevenue(amount * 5)
+                .commissionRate(0.2)
+                .commissionAmount(amount)
+                .orderCode(ThreadLocalRandom.current().nextLong(1_000_000L, 9_000_000_000L))
+                .status(CommissionStatus.PENDING)
+                .build());
+    }
+
+    private Map<String, Object> data(CommissionInvoice inv, long amount) {
+        Map<String, Object> d = new LinkedHashMap<>();
+        d.put("orderCode", inv.getOrderCode());
+        d.put("amount", amount);
+        d.put("description", "Phi duy tri");
+        d.put("accountNumber", "12345678");
+        d.put("reference", "FT123");
+        d.put("counterAccountName", null);
+        return d;
+    }
+
+    private ResultActions send(Map<String, Object> data, String signature) throws Exception {
+        Map<String, Object> body = new HashMap<>();
+        body.put("code", "00");
+        body.put("desc", "success");
+        body.put("success", true);
+        body.put("data", data);
+        if (signature != null) body.put("signature", signature);
+        return mockMvc.perform(post("/api/webhooks/payos")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(body)));
+    }
+
+    private long paidNotifications(CommissionInvoice inv) {
+        return notificationRepository.findAll().stream()
+                .filter(n -> "COMMISSION_PAID".equals(n.getType())
+                        && inv.getId().toString().equals(n.getReferenceId()))
+                .count();
+    }
+
+    @Test
+    void signMatchesIndependentlyComputedHmac() throws Exception {
+        Map<String, Object> d = new LinkedHashMap<>();
+        d.put("orderCode", 123);
+        d.put("amount", 3000);
+        d.put("counterAccountName", null);
+        d.put("accountNumber", "999");
+        String canonical = "accountNumber=999&amount=3000&counterAccountName=&orderCode=123";
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(checksumKey.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+        StringBuilder hex = new StringBuilder();
+        for (byte b : mac.doFinal(canonical.getBytes(StandardCharsets.UTF_8))) hex.append(String.format("%02x", b));
+        assertEquals(hex.toString(), verifier.sign(d));
+        assertTrue(verifier.verify(d, hex.toString()));
+        assertFalse(verifier.verify(d, "deadbeef"));
+    }
+
+    @Test
+    void invalidSignatureIsRejectedAndInvoiceStaysUnpaid() throws Exception {
+        CommissionInvoice inv = newInvoice(50000);
+        send(data(inv, 50000), "0".repeat(64))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(false));
+        assertEquals(CommissionStatus.PENDING, invoiceRepository.findById(inv.getId()).orElseThrow().getStatus());
+        assertEquals(0, paidNotifications(inv));
+    }
+
+    @Test
+    void missingSignatureIsRejected() throws Exception {
+        CommissionInvoice inv = newInvoice(50000);
+        send(data(inv, 50000), null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(false));
+        assertEquals(CommissionStatus.PENDING, invoiceRepository.findById(inv.getId()).orElseThrow().getStatus());
+    }
+
+    @Test
+    void malformedPayloadReturnsSuccessFalseNot500() throws Exception {
+        mockMvc.perform(post("/api/webhooks/payos").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"00\",\"signature\":\"x\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(false));
+        Map<String, Object> noOrder = new LinkedHashMap<>();
+        noOrder.put("amount", 1);
+        send(noOrder, verifier.sign(noOrder))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(false));
+    }
+
+    @Test
+    void validSignatureWithNullFieldsMarksInvoicePaid() throws Exception {
+        CommissionInvoice inv = newInvoice(50000);
+        Map<String, Object> d = data(inv, 50000);
+        send(d, verifier.sign(d))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true));
+        CommissionInvoice saved = invoiceRepository.findById(inv.getId()).orElseThrow();
+        assertEquals(CommissionStatus.PAID, saved.getStatus());
+        assertNotNull(saved.getPaidAt());
+    }
+
+    @Test
+    void amountLessThanInvoiceDoesNotMarkPaid() throws Exception {
+        CommissionInvoice inv = newInvoice(50000);
+        Map<String, Object> d = data(inv, 1000);
+        send(d, verifier.sign(d)).andExpect(status().isOk());
+        assertEquals(CommissionStatus.PENDING, invoiceRepository.findById(inv.getId()).orElseThrow().getStatus());
+        assertEquals(0, paidNotifications(inv));
+    }
+
+    @Test
+    void payosWebhookReplayIsIdempotent() throws Exception {
+        CommissionInvoice inv = newInvoice(50000);
+        Map<String, Object> d = data(inv, 50000);
+        String sig = verifier.sign(d);
+        send(d, sig).andExpect(status().isOk());
+        send(d, sig).andExpect(status().isOk());
+        assertEquals(CommissionStatus.PAID, invoiceRepository.findById(inv.getId()).orElseThrow().getStatus());
+        assertEquals(1, paidNotifications(inv));
+    }
+}
