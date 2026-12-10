@@ -15,6 +15,8 @@ import evrent.enums.PaymentMethod;
 import evrent.enums.PaymentStatus;
 import evrent.enums.PaymentType;
 import evrent.enums.RentalStatus;
+import evrent.enums.Role;
+import evrent.service.NotificationService;
 import evrent.enums.VehicleStatus;
 import evrent.domain.RentalStateMachine;
 import evrent.exception.BadRequestException;
@@ -44,6 +46,7 @@ public class PaymentServiceImpl implements PaymentService {
     private final ProfileRepository profileRepository;
     private final SecurityUtils securityUtils;
     private final VietQRClient vietQRClient;
+    private final NotificationService notificationService;
 
     @Override
     @Transactional(readOnly = true)
@@ -162,6 +165,12 @@ public class PaymentServiceImpl implements PaymentService {
 
     @Override
     public Payment handleBankTransferWebhook(BankTransferWebhookRequest request) {
+        // Idempotency: a transaction id we already recorded (any status) is a replay.
+        Payment replay = paymentRepository.findByTransactionId(request.getTransactionId()).orElse(null);
+        if (replay != null) {
+            return replay;
+        }
+
         String referenceCode = extractReferenceCode(request.getTransferContent());
         Payment payment = paymentRepository.findByReferenceCode(referenceCode)
                 .orElseThrow(() -> new ResourceNotFoundException("Payment not found for reference: " + referenceCode));
@@ -170,22 +179,57 @@ public class PaymentServiceImpl implements PaymentService {
             throw new BadRequestException("Số tiền chuyển khoản không khớp với số tiền thanh toán.");
         }
 
+        // Double payment: the payment already settled (or already flagged) under another transaction.
+        // Keep the first record untouched and log the extra transfer as its own REFUND_REQUIRED row.
+        if (payment.getStatus() == PaymentStatus.COMPLETED || payment.getStatus() == PaymentStatus.REFUND_REQUIRED) {
+            Payment duplicate = Payment.builder()
+                    .rentalId(payment.getRentalId())
+                    .userId(payment.getUserId())
+                    .amount(request.getAmount())
+                    .method(PaymentMethod.BANK_TRANSFER)
+                    .paymentType(PaymentType.RENTAL)
+                    .transferContent(payment.getTransferContent())
+                    .transactionId(request.getTransactionId())
+                    .status(PaymentStatus.REFUND_REQUIRED)
+                    .paidAt(LocalDateTime.now())
+                    .build();
+            duplicate = paymentRepository.save(duplicate);
+            notifyAdminsRefundRequired(duplicate, "Khách chuyển khoản trùng cho đơn thuê đã thanh toán");
+            return duplicate;
+        }
+
+        Rental rental = rentalRepository.findById(payment.getRentalId()).orElse(null);
         payment.setTransactionId(request.getTransactionId());
-        payment.setStatus(PaymentStatus.COMPLETED);
         payment.setPaidAt(LocalDateTime.now());
+
+        // Late payment: the rental is no longer waiting for money (cancelled, expired, ...). Do not touch it.
+        if (rental == null || rental.getStatus() != RentalStatus.AWAITING_PAYMENT) {
+            payment.setStatus(PaymentStatus.REFUND_REQUIRED);
+            payment = paymentRepository.save(payment);
+            notifyAdminsRefundRequired(payment, "Tiền chuyển khoản về muộn cho đơn thuê không còn chờ thanh toán");
+            return payment;
+        }
+
+        payment.setStatus(PaymentStatus.COMPLETED);
         payment = paymentRepository.save(payment);
 
-        rentalRepository.findById(payment.getRentalId()).ifPresent(rental -> {
-            RentalStateMachine.assertTransition(rental.getStatus(), RentalStatus.ACTIVE);
-            rental.setStatus(RentalStatus.ACTIVE);
-            rentalRepository.save(rental);
-            vehicleRepository.findById(rental.getVehicleId()).ifPresent(v -> {
-                v.setStatus(VehicleStatus.RENTED);
-                vehicleRepository.save(v);
-            });
+        RentalStateMachine.assertTransition(rental.getStatus(), RentalStatus.ACTIVE);
+        rental.setStatus(RentalStatus.ACTIVE);
+        rentalRepository.save(rental);
+        vehicleRepository.findById(rental.getVehicleId()).ifPresent(v -> {
+            v.setStatus(VehicleStatus.RENTED);
+            vehicleRepository.save(v);
         });
-
         return payment;
+    }
+
+    private void notifyAdminsRefundRequired(Payment payment, String reason) {
+        String message = String.format("%s. Đơn thuê %s, số tiền %d VND, mã giao dịch %s. Cần hoàn tiền cho khách.",
+                reason, payment.getRentalId(), payment.getAmount(), payment.getTransactionId());
+        for (Profile admin : profileRepository.findByRole(Role.ADMIN)) {
+            notificationService.createNotification(admin.getId(), "Cần hoàn tiền chuyển khoản",
+                    message, "PAYMENT_REFUND_REQUIRED", payment.getId().toString());
+        }
     }
 
     @Override

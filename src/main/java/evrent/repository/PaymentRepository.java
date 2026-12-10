@@ -10,7 +10,15 @@ import java.util.UUID;
 
 @Repository
 public interface PaymentRepository extends JpaRepository<Payment, UUID> {
-    Optional<Payment> findByRentalId(UUID rentalId);
+    /** Rows of a rental, oldest first: the primary payment, then any duplicate transfers flagged for refund. */
+    List<Payment> findAllByRentalIdOrderByCreatedAtAsc(UUID rentalId);
+
+    default Optional<Payment> findByRentalId(UUID rentalId) {
+        return findAllByRentalIdOrderByCreatedAtAsc(rentalId).stream().findFirst();
+    }
+
+    Optional<Payment> findByTransactionId(String transactionId);
+
     Optional<Payment> findByReferenceCode(String referenceCode);
     List<Payment> findByUserId(UUID userId);
 }

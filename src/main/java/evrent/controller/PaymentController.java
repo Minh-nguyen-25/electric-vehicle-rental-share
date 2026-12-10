@@ -6,7 +6,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.AccessDeniedException;
+import evrent.exception.WebhookAuthenticationException;
 import org.springframework.web.bind.annotation.*;
 import evrent.dto.ApiResponse;
 import evrent.entity.Payment;
@@ -59,7 +59,7 @@ public class PaymentController {
             @Valid @RequestBody BankTransferWebhookRequest request) {
         verifyWebhookSecret(webhookSecret);
         Payment confirmed = paymentService.handleBankTransferWebhook(request);
-        return ResponseEntity.ok(ApiResponse.success(confirmed, "Bank transfer matched and confirmed"));
+        return ResponseEntity.ok(ApiResponse.success(confirmed, "Bank transfer processed"));
     }
 
     @GetMapping("/user/{userId}")
@@ -76,12 +76,13 @@ public class PaymentController {
 
     private void verifyWebhookSecret(String providedSecret) {
         if (bankTransferWebhookSecret == null || bankTransferWebhookSecret.isBlank()) {
-            return;
+            // Fail closed: an unconfigured secret must never accept webhooks.
+            throw new WebhookAuthenticationException("Bank transfer webhook secret is not configured");
         }
         byte[] expected = bankTransferWebhookSecret.getBytes(StandardCharsets.UTF_8);
         byte[] provided = (providedSecret == null ? "" : providedSecret).getBytes(StandardCharsets.UTF_8);
         if (!MessageDigest.isEqual(expected, provided)) {
-            throw new AccessDeniedException("Invalid webhook secret");
+            throw new WebhookAuthenticationException("Invalid webhook secret");
         }
     }
 }
