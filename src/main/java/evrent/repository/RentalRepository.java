@@ -16,6 +16,7 @@ public interface RentalRepository extends JpaRepository<Rental, UUID> {
     List<Rental> findByStatus(RentalStatus status);
     List<Rental> findByOwnerIdAndStatus(UUID ownerId, RentalStatus status);
     List<Rental> findByVehicleIdAndStatusIn(UUID vehicleId, List<RentalStatus> statuses);
+    List<Rental> findByStatusIn(List<RentalStatus> statuses);
     List<Rental> findByStatusInAndCreatedAtBefore(List<RentalStatus> statuses, java.time.LocalDateTime cutoff);
 
     @org.springframework.data.jpa.repository.Query("SELECT COALESCE(SUM(r.totalAmount), 0) FROM Rental r WHERE r.ownerId = :ownerId AND r.status = 'COMPLETED' AND r.updatedAt BETWEEN :from AND :to")

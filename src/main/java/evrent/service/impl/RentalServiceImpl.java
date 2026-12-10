@@ -43,6 +43,7 @@ public class RentalServiceImpl implements RentalService {
     private final SecurityUtils securityUtils;
     private final evrent.service.NotificationService notificationService;
     private final evrent.service.VehicleSlotReservationService vehicleSlotReservationService;
+    private final evrent.service.PaymentService paymentService;
 
     @Override
     @Transactional(readOnly = true)
@@ -349,8 +350,8 @@ public class RentalServiceImpl implements RentalService {
         Rental rental = getRentalById(id);
         securityUtils.requireSelfOrAdmin(rental.getUserId());
         
-        if (rental.getStatus() != RentalStatus.AWAITING_PAYMENT && rental.getStatus() != RentalStatus.PENDING_APPROVAL) {
-            throw new BadRequestException("Đơn đặt xe chưa ở trạng thái chờ thanh toán.");
+        if (rental.getStatus() != RentalStatus.AWAITING_PAYMENT) {
+            throw new evrent.exception.ConflictException("Đơn đặt xe chưa ở trạng thái chờ thanh toán.");
         }
         
         String message = String.format("Xe %s %s đã được đặt và thanh toán. Vui lòng kiểm tra và xác nhận.", 
@@ -374,23 +375,17 @@ public class RentalServiceImpl implements RentalService {
             throw new AccessDeniedException("Bạn không có quyền xác nhận cho xe này.");
         }
 
-        if (orderCode == null || orderCode.trim().isEmpty()) {
-            throw new BadRequestException("Mã đơn hàng không được để trống.");
+        // orderCode is accepted for backward compatibility and ignored.
+        if (rental.getStatus() != RentalStatus.AWAITING_PAYMENT) {
+            throw new evrent.exception.ConflictException("Đơn thuê chưa ở trạng thái chờ thanh toán.");
         }
 
-        String expectedCode = rental.getId().toString().split("-")[0].toUpperCase();
-        if (!expectedCode.equals(orderCode.trim().toUpperCase())) {
-            throw new BadRequestException("Mã đơn hàng không chính xác.");
-        }
-
-        RentalStateMachine.assertTransition(rental.getStatus(), RentalStatus.APPROVED);
-        rental.setStatus(RentalStatus.APPROVED);
-        rentalRepository.save(rental);
+        paymentService.confirmPayment(paymentService.getPaymentByRentalId(id).getId());
 
         notificationService.createNotification(
                 rental.getUserId(),
                 "Đặt xe thành công",
-                "Đơn đặt xe " + expectedCode + " đã được chủ xe xác nhận thành công.",
+                "Đơn đặt xe " + rental.getId().toString().split("-")[0].toUpperCase() + " đã được chủ xe xác nhận thanh toán.",
                 "RENTAL_APPROVED",
                 rental.getId().toString()
         );

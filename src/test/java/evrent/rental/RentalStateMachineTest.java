@@ -54,8 +54,16 @@ class RentalStateMachineTest {
     }
 
     @Test
-    void exactlyNineValidPairs() {
-        long count = allPairs().filter(p -> (boolean) p[2]).count();
+    void exactlyNineValidPairsExcludingLegacyPendingSource() {
+        // Counts canTransition across every (from,to) pair of non-legacy sources; PENDING (alias of
+        // PENDING_APPROVAL as a source) would add 3 more pairs and is covered by its own test.
+        long count = 0;
+        for (RentalStatus from : RentalStatus.values()) {
+            if (from == PENDING) continue;
+            for (RentalStatus to : RentalStatus.values()) {
+                if (RentalStateMachine.canTransition(from, to)) count++;
+            }
+        }
         assertEquals(9, count);
     }
 

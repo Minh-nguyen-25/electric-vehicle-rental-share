@@ -77,10 +77,13 @@ public class PaymentServiceImpl implements PaymentService {
 
         Payment existing = paymentRepository.findByRentalId(rentalId).orElse(null);
         if (existing != null && existing.getStatus() == PaymentStatus.COMPLETED) {
-            throw new BadRequestException("Đơn thuê này đã được thanh toán rồi.");
+            throw new ConflictException("Đơn thuê này đã được thanh toán rồi.");
         }
 
         PaymentMethod method = request.getMethod();
+        if (method == PaymentMethod.CASH && rental.getStatus() == RentalStatus.AWAITING_PAYMENT) {
+            throw new ConflictException("Đơn thuê đã chọn chuyển khoản, không thể đổi sang tiền mặt.");
+        }
         String referenceCode = existing != null && existing.getReferenceCode() != null
                 ? existing.getReferenceCode()
                 : buildReferenceCode(rental);

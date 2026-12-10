@@ -152,4 +152,54 @@ class RentalFlowIntegrationTest extends AbstractIntegrationTest {
 
         assertEquals(RentalStatus.APPROVED, rentalRepository.findById(r.getId()).orElseThrow().getStatus());
     }
+
+    @Test
+    void paymentDoneOnPendingApprovalReturns409() throws Exception {
+        Profile renter = auth.createVerifiedRenter();
+        Profile owner = auth.createVerifiedOwner();
+        Vehicle v = data.createVehicle(owner, VehicleType.CAR);
+        Rental r = rental(renter, v, RentalStatus.PENDING_APPROVAL, LocalDateTime.now().plusDays(2), LocalDateTime.now().plusDays(3));
+
+        mockMvc.perform(post("/rentals/{id}/payment-done", r.getId())
+                        .header("Authorization", auth.bearerToken(renter)))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void ownerConfirmPaymentActivatesAwaitingPaymentRental() throws Exception {
+        Profile renter = auth.createVerifiedRenter();
+        Profile owner = auth.createVerifiedOwner();
+        Vehicle v = data.createVehicle(owner, VehicleType.CAR);
+        Rental r = rental(renter, v, RentalStatus.APPROVED, LocalDateTime.now().plusDays(2), LocalDateTime.now().plusDays(3));
+        Payment p = selectPayment(renter, r, "BANK_TRANSFER", 200);
+        assertEquals(RentalStatus.AWAITING_PAYMENT, rentalRepository.findById(r.getId()).orElseThrow().getStatus());
+
+        mockMvc.perform(post("/rentals/{id}/payment-done", r.getId())
+                        .header("Authorization", auth.bearerToken(renter)))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/rentals/{id}/confirm-payment", r.getId())
+                        .header("Authorization", auth.bearerToken(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"orderCode\":\"whatever\"}"))
+                .andExpect(status().isOk());
+
+        assertEquals(RentalStatus.ACTIVE, rentalRepository.findById(r.getId()).orElseThrow().getStatus());
+        Payment after = paymentRepository.findById(p.getId()).orElseThrow();
+        assertEquals(PaymentStatus.COMPLETED, after.getStatus());
+        assertNotNull(after.getPaidAt());
+        assertEquals(VehicleStatus.RENTED, vehicleRepository.findById(v.getId()).orElseThrow().getStatus());
+    }
+
+    @Test
+    void cashSelectionWhileAwaitingPaymentReturns409() throws Exception {
+        Profile renter = auth.createVerifiedRenter();
+        Profile owner = auth.createVerifiedOwner();
+        Vehicle v = data.createVehicle(owner, VehicleType.CAR);
+        Rental r = rental(renter, v, RentalStatus.APPROVED, LocalDateTime.now().plusDays(2), LocalDateTime.now().plusDays(3));
+        selectPayment(renter, r, "BANK_TRANSFER", 200);
+
+        selectPayment(renter, r, "CASH", 409);
+
+        assertEquals(RentalStatus.AWAITING_PAYMENT, rentalRepository.findById(r.getId()).orElseThrow().getStatus());
+    }
 }
