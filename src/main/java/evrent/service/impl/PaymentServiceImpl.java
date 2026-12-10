@@ -82,6 +82,12 @@ public class PaymentServiceImpl implements PaymentService {
         if (existing != null && existing.getStatus() == PaymentStatus.COMPLETED) {
             throw new ConflictException("Đơn thuê này đã được thanh toán rồi.");
         }
+        if (existing != null && existing.getStatus() == PaymentStatus.REFUND_REQUIRED) {
+            // Keep the flagged record for finance; free its reference code and start a fresh payment.
+            existing.setReferenceCode(null);
+            paymentRepository.saveAndFlush(existing);
+            existing = null;
+        }
 
         PaymentMethod method = request.getMethod();
         if (method == PaymentMethod.CASH && rental.getStatus() == RentalStatus.AWAITING_PAYMENT) {
@@ -146,6 +152,9 @@ public class PaymentServiceImpl implements PaymentService {
                 .orElseThrow(() -> new ResourceNotFoundException("Rental not found with id: " + rentalId));
         ensureRentalOwnerOrAdmin(rental);
 
+        if (payment.getStatus() == PaymentStatus.COMPLETED || payment.getStatus() == PaymentStatus.REFUND_REQUIRED) {
+            throw new ConflictException("Khoản thanh toán này không thể xác nhận ở trạng thái hiện tại.");
+        }
         RentalStateMachine.assertTransition(rental.getStatus(), RentalStatus.ACTIVE);
 
         payment.setStatus(PaymentStatus.COMPLETED);
@@ -164,6 +173,13 @@ public class PaymentServiceImpl implements PaymentService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Payment getPaymentByTransactionId(String transactionId) {
+        return paymentRepository.findByTransactionId(transactionId)
+                .orElseThrow(() -> new ResourceNotFoundException("Payment not found for transaction: " + transactionId));
+    }
+
+    @Override
     public Payment handleBankTransferWebhook(BankTransferWebhookRequest request) {
         // Idempotency: a transaction id we already recorded (any status) is a replay.
         Payment replay = paymentRepository.findByTransactionId(request.getTransactionId()).orElse(null);
@@ -172,15 +188,18 @@ public class PaymentServiceImpl implements PaymentService {
         }
 
         String referenceCode = extractReferenceCode(request.getTransferContent());
-        Payment payment = paymentRepository.findByReferenceCode(referenceCode)
+        // Row lock: concurrent transfers for the same payment are processed one after another.
+        Payment payment = paymentRepository.findByReferenceCodeForUpdate(referenceCode)
                 .orElseThrow(() -> new ResourceNotFoundException("Payment not found for reference: " + referenceCode));
 
-        if (!payment.getAmount().equals(request.getAmount())) {
-            throw new BadRequestException("Số tiền chuyển khoản không khớp với số tiền thanh toán.");
+        // Re-check after acquiring the lock: a concurrent delivery of this transaction may just have committed.
+        replay = paymentRepository.findByTransactionId(request.getTransactionId()).orElse(null);
+        if (replay != null) {
+            return replay;
         }
 
-        // Double payment: the payment already settled (or already flagged) under another transaction.
-        // Keep the first record untouched and log the extra transfer as its own REFUND_REQUIRED row.
+        // Double payment: already settled (or already flagged) under another transaction. Keep the first
+        // record untouched and log the extra transfer as its own REFUND_REQUIRED row (actual amount received).
         if (payment.getStatus() == PaymentStatus.COMPLETED || payment.getStatus() == PaymentStatus.REFUND_REQUIRED) {
             Payment duplicate = Payment.builder()
                     .rentalId(payment.getRentalId())
@@ -193,7 +212,7 @@ public class PaymentServiceImpl implements PaymentService {
                     .status(PaymentStatus.REFUND_REQUIRED)
                     .paidAt(LocalDateTime.now())
                     .build();
-            duplicate = paymentRepository.save(duplicate);
+            duplicate = paymentRepository.saveAndFlush(duplicate);
             notifyAdminsRefundRequired(duplicate, "Khách chuyển khoản trùng cho đơn thuê đã thanh toán");
             return duplicate;
         }
@@ -204,14 +223,24 @@ public class PaymentServiceImpl implements PaymentService {
 
         // Late payment: the rental is no longer waiting for money (cancelled, expired, ...). Do not touch it.
         if (rental == null || rental.getStatus() != RentalStatus.AWAITING_PAYMENT) {
+            payment.setAmount(request.getAmount());
             payment.setStatus(PaymentStatus.REFUND_REQUIRED);
-            payment = paymentRepository.save(payment);
+            payment = paymentRepository.saveAndFlush(payment);
             notifyAdminsRefundRequired(payment, "Tiền chuyển khoản về muộn cho đơn thuê không còn chờ thanh toán");
             return payment;
         }
 
+        // Wrong amount: the money arrived but does not settle the rental. Flag for refund, keep rental waiting.
+        if (!payment.getAmount().equals(request.getAmount())) {
+            payment.setAmount(request.getAmount());
+            payment.setStatus(PaymentStatus.REFUND_REQUIRED);
+            payment = paymentRepository.saveAndFlush(payment);
+            notifyAdminsRefundRequired(payment, "Số tiền chuyển khoản không khớp với số tiền thanh toán");
+            return payment;
+        }
+
         payment.setStatus(PaymentStatus.COMPLETED);
-        payment = paymentRepository.save(payment);
+        payment = paymentRepository.saveAndFlush(payment);
 
         RentalStateMachine.assertTransition(rental.getStatus(), RentalStatus.ACTIVE);
         rental.setStatus(RentalStatus.ACTIVE);

@@ -17,7 +17,12 @@ import evrent.repository.RentalRepository;
 import evrent.support.AbstractIntegrationTest;
 import evrent.support.TestAuthHelper;
 import evrent.support.TestDataFactory;
+import evrent.integration.VietQRClient;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.mockito.ArgumentMatchers;
+import org.mockito.Mockito;
+import evrent.support.ConcurrentTestRunner;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
@@ -42,6 +47,8 @@ class BankTransferWebhookTest extends AbstractIntegrationTest {
     @Autowired private RentalRepository rentalRepository;
     @Autowired private NotificationRepository notificationRepository;
     @Autowired private ObjectMapper objectMapper;
+    @Autowired private evrent.repository.ProfileRepository profileRepository;
+    @MockitoBean private VietQRClient vietQRClient;
 
     private Payment newPayment(RentalStatus rentalStatus) {
         Profile renter = authHelper.createVerifiedRenter();
@@ -117,7 +124,7 @@ class BankTransferWebhookTest extends AbstractIntegrationTest {
 
         assertEquals(1, refundNotifications(p, admin));
         // every admin in the system is notified
-        for (Profile a : adminsOf()) {
+        for (Profile a : profileRepository.findByRole(Role.ADMIN)) {
             assertTrue(refundNotifications(p, a) >= 1);
         }
 
@@ -153,22 +160,79 @@ class BankTransferWebhookTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void amountMismatchReturns400AndDoesNotComplete() throws Exception {
+    void amountMismatchMarksRefundRequiredAndDoesNotComplete() throws Exception {
+        Profile admin = authHelper.createAdmin();
         Payment p = newPayment(RentalStatus.AWAITING_PAYMENT);
-        send(p, tx(), p.getAmount() - 1, SECRET).andExpect(status().isBadRequest());
-        assertEquals(PaymentStatus.PENDING, paymentRepository.findById(p.getId()).orElseThrow().getStatus());
+        String txId = tx();
+        send(p, txId, p.getAmount() - 1, SECRET).andExpect(status().isOk());
+        Payment after = paymentRepository.findById(p.getId()).orElseThrow();
+        assertEquals(PaymentStatus.REFUND_REQUIRED, after.getStatus());
+        assertEquals(p.getAmount() - 1, after.getAmount());
+        assertEquals(txId, after.getTransactionId());
         assertEquals(RentalStatus.AWAITING_PAYMENT,
                 rentalRepository.findById(p.getRentalId()).orElseThrow().getStatus());
+        assertEquals(1, refundNotifications(p, admin));
     }
 
-    private List<Profile> adminsOf() {
-        return authHelperProfiles();
+    @Test
+    void lateBankTransferWithMismatchedAmountStillFlagsRefund() throws Exception {
+        Profile admin = authHelper.createAdmin();
+        Payment p = newPayment(RentalStatus.CANCELLED);
+        send(p, tx(), p.getAmount() + 5, SECRET).andExpect(status().isOk());
+        Payment after = paymentRepository.findById(p.getId()).orElseThrow();
+        assertEquals(PaymentStatus.REFUND_REQUIRED, after.getStatus());
+        assertEquals(p.getAmount() + 5, after.getAmount());
+        assertEquals(RentalStatus.CANCELLED, rentalRepository.findById(p.getRentalId()).orElseThrow().getStatus());
+        assertEquals(1, refundNotifications(p, admin));
     }
 
-    @Autowired private evrent.repository.ProfileRepository profileRepository;
+    @Test
+    void reselectingPaymentAfterRefundRequiredKeepsFlag() throws Exception {
+        Payment p = newPayment(RentalStatus.AWAITING_PAYMENT);
+        send(p, tx(), p.getAmount() - 1, SECRET).andExpect(status().isOk());
+        Mockito.when(vietQRClient.generatePaymentQr(ArgumentMatchers.any(), ArgumentMatchers.any(),
+                ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any()))
+                .thenReturn(new VietQRClient.VietQRPaymentData("qr", "data:qr"));
+        Profile renter = profileRepository.findById(p.getUserId()).orElseThrow();
+        mockMvc.perform(post("/payments/rental/" + p.getRentalId())
+                        .header("Authorization", authHelper.bearerToken(renter))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"method\":\"BANK_TRANSFER\"}"))
+                .andExpect(status().isOk());
 
-    private List<Profile> authHelperProfiles() {
-        return profileRepository.findByRole(Role.ADMIN);
+        assertEquals(PaymentStatus.REFUND_REQUIRED, paymentRepository.findById(p.getId()).orElseThrow().getStatus());
+        List<Payment> rows = paymentRepository.findAll().stream()
+                .filter(x -> x.getRentalId().equals(p.getRentalId())).toList();
+        assertEquals(2, rows.size());
+        assertEquals(1, rows.stream().filter(x -> x.getStatus() == PaymentStatus.PENDING).count());
+    }
+
+    @Test
+    void concurrentWebhooksWithSameTransactionIdAllReturn200AndStoreOneRow() throws Exception {
+        Payment p = newPayment(RentalStatus.AWAITING_PAYMENT);
+        String txId = tx();
+        var results = ConcurrentTestRunner.runConcurrently(5,
+                () -> send(p, txId, p.getAmount(), SECRET).andReturn().getResponse().getStatus());
+        results.forEach(r -> assertEquals(200, r.value(), String.valueOf(r.error())));
+        assertEquals(1, paymentRepository.findAll().stream().filter(x -> txId.equals(x.getTransactionId())).count());
+        assertEquals(RentalStatus.ACTIVE, rentalRepository.findById(p.getRentalId()).orElseThrow().getStatus());
+    }
+
+    @Test
+    void concurrentWebhooksWithDifferentTransactionIdsDoNotLoseATransfer() throws Exception {
+        Profile admin = authHelper.createAdmin();
+        Payment p = newPayment(RentalStatus.AWAITING_PAYMENT);
+        java.util.concurrent.atomic.AtomicInteger n = new java.util.concurrent.atomic.AtomicInteger();
+        var results = ConcurrentTestRunner.runConcurrently(2,
+                () -> send(p, tx() + "-" + n.incrementAndGet(), p.getAmount(), SECRET)
+                        .andReturn().getResponse().getStatus());
+        results.forEach(r -> assertEquals(200, r.value(), String.valueOf(r.error())));
+        List<Payment> rows = paymentRepository.findAll().stream()
+                .filter(x -> x.getRentalId().equals(p.getRentalId())).toList();
+        assertEquals(2, rows.size());
+        assertEquals(1, rows.stream().filter(x -> x.getStatus() == PaymentStatus.COMPLETED).count());
+        assertEquals(1, rows.stream().filter(x -> x.getStatus() == PaymentStatus.REFUND_REQUIRED).count());
+        assertEquals(1, refundNotifications(p, admin));
     }
 
     private long refundNotifications(Payment p, Profile admin) {

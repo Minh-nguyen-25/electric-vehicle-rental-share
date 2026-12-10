@@ -13,6 +13,7 @@ public interface PaymentService {
     Payment createPaymentForRental(UUID rentalId, CreatePaymentRequest request);
     Payment confirmPayment(UUID paymentId);
     Payment handleBankTransferWebhook(BankTransferWebhookRequest request);
+    Payment getPaymentByTransactionId(String transactionId);
     List<Payment> getPaymentsByUserId(UUID userId);
     List<Payment> getMyPayments();
 }

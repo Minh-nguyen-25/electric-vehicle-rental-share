@@ -5,6 +5,7 @@ import evrent.dto.CreatePaymentRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
 import evrent.exception.WebhookAuthenticationException;
 import org.springframework.web.bind.annotation.*;
@@ -58,7 +59,13 @@ public class PaymentController {
             @RequestHeader(value = "X-Webhook-Secret", required = false) String webhookSecret,
             @Valid @RequestBody BankTransferWebhookRequest request) {
         verifyWebhookSecret(webhookSecret);
-        Payment confirmed = paymentService.handleBankTransferWebhook(request);
+        Payment confirmed;
+        try {
+            confirmed = paymentService.handleBankTransferWebhook(request);
+        } catch (DataIntegrityViolationException ex) {
+            // Concurrent delivery of the same transaction id lost the unique-index race: treat as replay.
+            confirmed = paymentService.getPaymentByTransactionId(request.getTransactionId());
+        }
         return ResponseEntity.ok(ApiResponse.success(confirmed, "Bank transfer processed"));
     }
 
