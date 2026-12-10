@@ -20,7 +20,7 @@ public class JwtService {
     private static final Base64.Encoder URL_ENCODER = Base64.getUrlEncoder().withoutPadding();
     private static final Base64.Decoder URL_DECODER = Base64.getUrlDecoder();
 
-    @Value("${app.jwt.secret:change-this-secret-to-a-long-random-value-before-production}")
+    @Value("${app.jwt.secret}")
     private String secret;
 
     @Value("${app.jwt.expiration-days:7}")
