@@ -60,6 +60,7 @@ public abstract class AbstractIntegrationTest {
     @DynamicPropertySource
     static void registerContainerProperties(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
+        registry.add("app.upload.dir", () -> System.getProperty("java.io.tmpdir") + "/evrent-it-uploads");
         if (EXTERNAL) {
             registry.add("spring.datasource.url", () -> env("EVRENT_IT_DB_URL", "jdbc:postgresql://localhost:5432/evrent_it"));
             registry.add("spring.datasource.username", () -> env("EVRENT_IT_DB_USER", System.getProperty("user.name")));
