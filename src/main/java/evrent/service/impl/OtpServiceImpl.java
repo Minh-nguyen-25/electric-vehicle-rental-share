@@ -24,6 +24,9 @@ public class OtpServiceImpl implements OtpService {
     private final StringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper;
 
+    @org.springframework.beans.factory.annotation.Value("${app.otp.secret:${app.jwt.secret}}")
+    private String otpSecret;
+
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private static final String PENDING_PREFIX  = "register:pending:";
@@ -61,7 +64,7 @@ public class OtpServiceImpl implements OtpService {
         if (raw != null) {
             try {
                 PendingRegistration pending = objectMapper.readValue(raw, PendingRegistration.class);
-                pending.setOtpCode(code);
+                pending.setOtpHash(hash(email, code));
                 Long remainingTtl = redisTemplate.getExpire(PENDING_PREFIX + email, TimeUnit.SECONDS);
                 long ttl = (remainingTtl != null && remainingTtl > 0) ? remainingTtl : PENDING_TTL_SECONDS;
                 redisTemplate.opsForValue().set(PENDING_PREFIX + email, objectMapper.writeValueAsString(pending), ttl, TimeUnit.SECONDS);
@@ -96,12 +99,12 @@ public class OtpServiceImpl implements OtpService {
         String savedCode;
         try {
             PendingRegistration pending = objectMapper.readValue(raw, PendingRegistration.class);
-            savedCode = pending.getOtpCode();
+            savedCode = pending.getOtpHash();
         } catch (Exception e) {
             throw new BadRequestException("Lỗi đọc thông tin xác thực. Vui lòng thử lại.");
         }
 
-        if (!constantTimeEquals(inputCode, savedCode)) {
+        if (!matches(email, inputCode, savedCode)) {
             if (attempt >= MAX_ATTEMPTS) {
                 redisTemplate.delete(pendingKey);
                 redisTemplate.delete(attemptsKey);
@@ -146,6 +149,26 @@ public class OtpServiceImpl implements OtpService {
             throw new BadRequestException("Phiên đăng ký đã hết hạn. Vui lòng đăng ký lại.");
         }
         return generateAndSaveOtp(email);
+    }
+
+    @Override
+    public String hash(String email, String code) {
+        try {
+            javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+            mac.init(new javax.crypto.spec.SecretKeySpec(otpSecret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            String input = (email == null ? "" : email.trim().toLowerCase(java.util.Locale.ROOT)) + ":" + code;
+            return java.util.HexFormat.of().formatHex(mac.doFinal(input.getBytes(StandardCharsets.UTF_8)));
+        } catch (java.security.GeneralSecurityException e) {
+            throw new IllegalStateException("Cannot hash OTP", e);
+        }
+    }
+
+    @Override
+    public boolean matches(String email, String submittedCode, String storedHash) {
+        if (submittedCode == null || storedHash == null) {
+            return false;
+        }
+        return constantTimeEquals(hash(email, submittedCode.trim()), storedHash);
     }
 
     public String generateSixDigitCode() {

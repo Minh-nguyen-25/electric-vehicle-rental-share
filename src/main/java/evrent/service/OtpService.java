@@ -6,4 +6,10 @@ public interface OtpService {
     String resendOtp(String email);
     long consumeVerificationAttempt(String attemptsKey, String sessionKey, long ttlSeconds, int maxAttempts);
     boolean constantTimeEquals(String left, String right);
+
+    /** Keyed hash of an OTP bound to its email; this is what gets stored in Redis. */
+    String hash(String email, String code);
+
+    /** Constant-time check of a submitted code against a stored hash. */
+    boolean matches(String email, String submittedCode, String storedHash);
 }

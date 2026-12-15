@@ -10,6 +10,6 @@ public class ChangePasswordRequest {
     private String currentPassword;
 
     @NotBlank
-    @Size(min = 8)
+    @evrent.validation.StrongPassword
     private String newPassword;
 }

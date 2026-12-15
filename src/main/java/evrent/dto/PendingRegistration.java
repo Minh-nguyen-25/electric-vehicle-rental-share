@@ -19,5 +19,6 @@ public class PendingRegistration {
     private String email;
     private String passwordHash;
     private Role role;
-    private String otpCode;
+    /** HMAC-SHA256 of the OTP (see OtpService#hash); the plain code is never stored. */
+    private String otpHash;
 }

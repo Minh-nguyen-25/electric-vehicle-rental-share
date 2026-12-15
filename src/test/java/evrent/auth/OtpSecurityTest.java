@@ -30,6 +30,9 @@ class OtpSecurityTest extends AbstractIntegrationTest {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    @Autowired
+    private evrent.service.OtpService otpService;
+
     @Test
     void concurrentWrongOtpAttemptsMustBeAtomicallyCappedAtFiveAndDeletePendingSession() throws Exception {
         String email = "race-otp-" + UUID.randomUUID().toString().substring(0, 6) + "@evrent.test";
@@ -39,7 +42,7 @@ class OtpSecurityTest extends AbstractIntegrationTest {
                 email,
                 passwordEncoder.encode("Password@123"),
                 Role.USER,
-                "654321"
+                otpService.hash(email, "654321")
         );
         stringRedisTemplate.opsForValue().set("register:pending:" + email, objectMapper.writeValueAsString(pending), 300, TimeUnit.SECONDS);
 
@@ -91,7 +94,7 @@ class OtpSecurityTest extends AbstractIntegrationTest {
                 .provider("FACEBOOK")
                 .providerId("fb-id-1")
                 .fullName("OAuth User")
-                .otpCode("999888")
+                .otpHash(otpService.hash(email, "999888"))
                 .isNewProfile(true)
                 .build();
         stringRedisTemplate.opsForValue().set("oauth:link:pending:" + email, objectMapper.writeValueAsString(link), 300, TimeUnit.SECONDS);
@@ -103,7 +106,7 @@ class OtpSecurityTest extends AbstractIntegrationTest {
                 .andExpect(status().isBadRequest());
 
         // Refresh known OTP code for attempt limit test
-        link.setOtpCode("777666");
+        link.setOtpHash(otpService.hash(email, "777666"));
         stringRedisTemplate.opsForValue().set("oauth:link:pending:" + email, objectMapper.writeValueAsString(link), 300, TimeUnit.SECONDS);
 
         String wrongPayload = """
@@ -145,7 +148,7 @@ class OtpSecurityTest extends AbstractIntegrationTest {
                 email,
                 passwordEncoder.encode("Password@123"),
                 Role.USER,
-                "123456"
+                otpService.hash(email, "123456")
         );
         stringRedisTemplate.opsForValue().set("register:pending:" + email, objectMapper.writeValueAsString(pending), 300, TimeUnit.SECONDS);
 

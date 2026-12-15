@@ -19,6 +19,7 @@ public class PendingOAuthLink implements Serializable {
     private String providerId;
     private String fullName;
     private String avatarUrl;
-    private String otpCode;
+    /** HMAC-SHA256 of the OTP (see OtpService#hash); the plain code is never stored. */
+    private String otpHash;
     private Boolean isNewProfile;
 }

@@ -90,7 +90,7 @@ public class AuthServiceImpl implements AuthService {
                 email,
                 passwordEncoder.encode(request.getPassword()),
                 requestedRole,
-                otpCode
+                otpService.hash(email, otpCode)
         );
 
         // 3. Lưu vào Redis (Chặn 409 nếu email đang pending)
@@ -391,7 +391,7 @@ public class AuthServiceImpl implements AuthService {
                 .providerId(providerId)
                 .fullName(oauthInfo.getFullName())
                 .avatarUrl(oauthInfo.getAvatarUrl())
-                .otpCode(otpCode)
+                .otpHash(otpService.hash(email, otpCode))
                 .isNewProfile(true)
                 .build();
 
@@ -426,7 +426,7 @@ public class AuthServiceImpl implements AuthService {
                 .providerId(providerId)
                 .fullName(userInfo.getFullName())
                 .avatarUrl(userInfo.getAvatarUrl())
-                .otpCode(otpCode)
+                .otpHash(otpService.hash(email, otpCode))
                 .isNewProfile(false)
                 .build();
 
@@ -482,7 +482,7 @@ public class AuthServiceImpl implements AuthService {
         }
 
         String submittedCode = request.getCode() != null ? request.getCode().trim() : "";
-        if (!otpService.constantTimeEquals(submittedCode, pending.getOtpCode())) {
+        if (!otpService.matches(pending.getEmail(), submittedCode, pending.getOtpHash())) {
             if (attempt >= OAUTH_LINK_MAX_ATTEMPTS) {
                 redisTemplate.delete(key);
                 redisTemplate.delete(attemptsKey);
@@ -554,7 +554,7 @@ public class AuthServiceImpl implements AuthService {
         try {
             PendingOAuthLink pending = objectMapper.readValue(raw, PendingOAuthLink.class);
             String newOtp = generateSixDigitCode();
-            pending.setOtpCode(newOtp);
+            pending.setOtpHash(otpService.hash(normalizedEmail, newOtp));
             String json = objectMapper.writeValueAsString(pending);
             Long remainingTtl = redisTemplate.getExpire(key, TimeUnit.SECONDS);
             long ttl = (remainingTtl != null && remainingTtl > 0) ? remainingTtl : OAUTH_LINK_TTL_SECONDS;

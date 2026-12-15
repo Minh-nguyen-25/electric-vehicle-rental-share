@@ -18,7 +18,7 @@ public class RegisterWithPhoneRequest implements evrent.security.RateLimitAspect
     private String email;
 
     @NotBlank
-    @Size(min = 8)
+    @evrent.validation.StrongPassword
     private String password;
 
     private evrent.enums.Role role;
