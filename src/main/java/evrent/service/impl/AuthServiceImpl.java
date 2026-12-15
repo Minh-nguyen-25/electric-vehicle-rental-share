@@ -558,7 +558,7 @@ public class AuthServiceImpl implements AuthService {
                 .token(jwtService.generateToken(profile))
                 .tokenType("Bearer")
                 .expiresInDays(JWT_EXPIRES_IN_DAYS)
-                .profile(profile)
+                .profile(evrent.dto.response.ProfileResponse.from(profile))
                 .build();
     }
 

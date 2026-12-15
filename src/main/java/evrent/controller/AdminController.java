@@ -1,5 +1,7 @@
 package evrent.controller;
 
+import evrent.dto.response.ReportResponse;
+
 import evrent.dto.*;
 import evrent.entity.Report;
 import evrent.enums.ReportStatus;
@@ -61,9 +63,9 @@ public class AdminController {
     // ─── REPORTS ───────────────────────────────────────────────
 
     @GetMapping("/reports")
-    public ResponseEntity<ApiResponse<List<Report>>> getAllReports(
+    public ResponseEntity<ApiResponse<List<ReportResponse>>> getAllReports(
             @RequestParam(required = false) ReportStatus status) {
-        return ResponseEntity.ok(ApiResponse.success(adminService.getAllReports(status)));
+        return ResponseEntity.ok(ApiResponse.success(adminService.getAllReports(status).stream().map(ReportResponse::from).toList()));
     }
 
     @PutMapping("/reports/{id}")

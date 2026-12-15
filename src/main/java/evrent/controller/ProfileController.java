@@ -1,5 +1,7 @@
 package evrent.controller;
 
+import evrent.dto.response.ProfileResponse;
+
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -22,36 +24,36 @@ public class ProfileController {
     private final SecurityUtils securityUtils;
 
     @GetMapping("/me")
-    public ResponseEntity<ApiResponse<Profile>> getCurrentProfile() {
+    public ResponseEntity<ApiResponse<ProfileResponse>> getCurrentProfile() {
         Profile profile = profileService.getProfileById(securityUtils.currentProfileId());
-        return ResponseEntity.ok(ApiResponse.success(profile));
+        return ResponseEntity.ok(ApiResponse.success(ProfileResponse.from(profile)));
     }
 
     @PutMapping("/me")
-    public ResponseEntity<ApiResponse<Profile>> updateCurrentProfile(
+    public ResponseEntity<ApiResponse<ProfileResponse>> updateCurrentProfile(
             @Valid @RequestBody UpdateProfileRequest request) {
         Profile updated = profileService.updateProfile(securityUtils.currentProfileId(), request);
-        return ResponseEntity.ok(ApiResponse.success(updated, "Profile updated successfully"));
+        return ResponseEntity.ok(ApiResponse.success(ProfileResponse.from(updated), "Profile updated successfully"));
     }
 
     @GetMapping
-    public ResponseEntity<ApiResponse<List<Profile>>> getAllProfiles() {
+    public ResponseEntity<ApiResponse<List<ProfileResponse>>> getAllProfiles() {
         List<Profile> profiles = profileService.getAllProfiles();
-        return ResponseEntity.ok(ApiResponse.success(profiles));
+        return ResponseEntity.ok(ApiResponse.success(profiles.stream().map(ProfileResponse::from).toList()));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<Profile>> getProfileById(@PathVariable UUID id) {
+    public ResponseEntity<ApiResponse<ProfileResponse>> getProfileById(@PathVariable UUID id) {
         Profile profile = profileService.getProfileById(id);
-        return ResponseEntity.ok(ApiResponse.success(profile));
+        return ResponseEntity.ok(ApiResponse.success(ProfileResponse.from(profile)));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<ApiResponse<Profile>> updateProfileById(
+    public ResponseEntity<ApiResponse<ProfileResponse>> updateProfileById(
             @PathVariable UUID id,
             @Valid @RequestBody UpdateProfileRequest request) {
         securityUtils.requireAdmin();
         Profile updated = profileService.updateProfile(id, request);
-        return ResponseEntity.ok(ApiResponse.success(updated, "Profile updated successfully"));
+        return ResponseEntity.ok(ApiResponse.success(ProfileResponse.from(updated), "Profile updated successfully"));
     }
 }

@@ -14,7 +14,7 @@ public class AuthResponse {
     private String token;
     private String tokenType;
     private long expiresInDays;
-    private Profile profile;
+    private evrent.dto.response.ProfileResponse profile;
     private Boolean requireLinkingVerification;
     private Boolean requireEmailInput;
     private String pendingEmail;

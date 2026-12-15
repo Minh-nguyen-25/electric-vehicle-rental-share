@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { XMarkIcon, CalendarDaysIcon, MapPinIcon, CurrencyDollarIcon, BanknotesIcon, ShieldCheckIcon, ChevronLeftIcon, ChevronRightIcon, BuildingStorefrontIcon, CheckCircleIcon } from '@heroicons/react/24/outline';
-import { getVehicleByIdApi, createRentalApi, paymentDoneApi, updateRentalApi, cancelRentalApi, returnRentalApi } from '../services/api';
+import { getVehicleByIdApi, createRentalApi, createPaymentApi, paymentDoneApi, updateRentalApi, cancelRentalApi, returnRentalApi } from '../services/api';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import { MapContainer, TileLayer, Marker } from 'react-leaflet';
@@ -19,19 +19,6 @@ L.Icon.Default.mergeOptions({
 });
 
 // Bank names map to support VietQR bin codes
-const BANK_BINS = {
-  "Vietcombank": "970436",
-  "VietinBank": "970415",
-  "BIDV": "970418",
-  "Agribank": "970405",
-  "Techcombank": "970407",
-  "MB": "970422",
-  "VPBank": "970432",
-  "ACB": "970416",
-  "Sacombank": "970403",
-  "TPBank": "970423"
-};
-
 export default function VehicleDetailsModal({ isOpen, onClose, vehicleId, onBookingComplete, pendingRental }) {
   const { user, openAuthModal } = useAuth();
   
@@ -53,6 +40,9 @@ export default function VehicleDetailsModal({ isOpen, onClose, vehicleId, onBook
   // Payment states
   const [bookingLoading, setBookingLoading] = useState(false);
   const [rentalResult, setRentalResult] = useState(null); // { id, totalAmount, ... }
+  // QR thanh toán do server tạo (có mã tham chiếu để webhook ngân hàng đối soát)
+  const [payment, setPayment] = useState(null);
+  const [paymentError, setPaymentError] = useState(null);
   const [editMode, setEditMode] = useState(null); // 'start' | 'end' | null
   const [minDateTime, setMinDateTime] = useState('');
 
@@ -246,6 +236,16 @@ export default function VehicleDetailsModal({ isOpen, onClose, vehicleId, onBook
       setBookingLoading(false);
     }
   };
+
+  // Chỉ thanh toán sau khi chủ xe đã duyệt đơn (APPROVED / AWAITING_PAYMENT).
+  useEffect(() => {
+    setPayment(null);
+    setPaymentError(null);
+    if (!rentalResult?.id || !['APPROVED', 'AWAITING_PAYMENT'].includes(rentalResult.status)) return;
+    createPaymentApi(rentalResult.id, 'BANK_TRANSFER')
+      .then((res) => setPayment(res?.data || null))
+      .catch((err) => setPaymentError(err.message || 'Không tạo được mã thanh toán'));
+  }, [rentalResult?.id, rentalResult?.status]);
 
   const handlePaymentDone = async () => {
     try {
@@ -575,7 +575,7 @@ export default function VehicleDetailsModal({ isOpen, onClose, vehicleId, onBook
                 <div className="flex flex-col items-center justify-center h-full animate-fade-in-up text-center">
                   <div className="mb-4 mt-2">
                     <p className="text-sm text-slate-700 text-center bg-blue-50/80 p-4 rounded-xl border border-blue-100/50 leading-relaxed">
-                      * Sau khi chuyển khoản thành công, khách hàng vui lòng bấm <strong className="text-slate-900">"Đã thanh toán"</strong> để chờ bên hộ kinh doanh xác nhận.
+                      * Sau khi chủ xe duyệt và bạn chuyển khoản thành công, vui lòng bấm <strong className="text-slate-900">"Đã thanh toán"</strong> để chờ bên hộ kinh doanh xác nhận.
                     </p>
                   </div>
                   <p className="text-slate-500 mb-6">Mã đơn hàng: <span className="font-bold text-slate-900">{(rentalResult.id || '').split('-')[0].toUpperCase()}</span></p>
@@ -587,38 +587,36 @@ export default function VehicleDetailsModal({ isOpen, onClose, vehicleId, onBook
                       <CurrencyDollarIcon className="w-5 h-5 text-blue-600" /> Thanh toán qua VietQR
                     </h4>
 
-                    {vehicle.owner?.bankName && vehicle.owner?.bankAccountNumber ? (
+                    {rentalResult.status === 'PENDING_APPROVAL' ? (
+                      <div className="p-4 bg-blue-50 border border-blue-100 rounded-xl text-blue-700 text-sm">
+                        Yêu cầu thuê đã được gửi. Chủ xe sẽ duyệt đơn trước, sau đó bạn thanh toán trong mục
+                        <strong> Đơn thuê của tôi</strong>. Không chuyển khoản trước khi đơn được duyệt.
+                      </div>
+                    ) : payment?.qrImageUrl ? (
                       <>
                         <div className="bg-white p-2 rounded-2xl shadow-sm border border-slate-100 mb-4">
-                          <img 
-                            src={`https://img.vietqr.io/image/${BANK_BINS[vehicle.owner.bankName] || vehicle.owner.bankName}-${vehicle.owner.bankAccountNumber}-compact2.png?amount=${rentalResult.depositAmount}&addInfo=EVRENT%20${(rentalResult.id || '').split('-')[0].toUpperCase()}&accountName=${encodeURIComponent(vehicle.owner.bankAccountOwner || '')}`}
-                            alt="VietQR"
-                            className="w-48 h-48 object-contain"
-                          />
+                          <img src={payment.qrImageUrl} alt="VietQR" className="w-48 h-48 object-contain" />
                         </div>
-                        <p className="text-sm text-slate-600 mb-1">Mở app Ngân hàng để thanh toán <strong className="text-slate-900">tiền cọc (20%)</strong></p>
-                        <p className="text-xs text-slate-400 italic">Số tiền còn thiếu sẽ thanh toán khi nhận xe.</p>
-                        
-                        <div className="w-full mt-6 text-left bg-white p-4 rounded-xl border border-slate-100">
-                          <p className="text-xs text-slate-500 mb-1">Ngân hàng: <span className="font-bold text-slate-800">{vehicle.owner.bankName}</span></p>
-                          <p className="text-xs text-slate-500 mb-1">Chủ tài khoản: <span className="font-bold text-slate-800 uppercase">{vehicle.owner.bankAccountOwner}</span></p>
-                          <p className="text-xs text-slate-500 mb-2">Tổng tiền cọc: <span className="font-bold text-[#00C6DD] text-lg">{rentalResult.depositAmount?.toLocaleString('vi-VN')} đ</span></p>
-                          <p className="text-xs text-orange-600 font-medium pt-2 border-t border-slate-100">Cần thanh toán thêm {(rentalResult.totalAmount - rentalResult.depositAmount)?.toLocaleString('vi-VN')} đ khi gặp mặt.</p>
+                        <div className="w-full mt-2 text-left bg-white p-4 rounded-xl border border-slate-100">
+                          <p className="text-xs text-slate-500 mb-1">Nội dung chuyển khoản: <span className="font-bold text-slate-800">{payment.transferContent}</span></p>
+                          <p className="text-xs text-slate-500 mb-2">Số tiền: <span className="font-bold text-[#00C6DD] text-lg">{payment.amount?.toLocaleString('vi-VN')} đ</span></p>
                         </div>
                       </>
                     ) : (
                       <div className="p-4 bg-orange-50 border border-orange-100 rounded-xl text-orange-700 text-sm">
-                        Chủ xe chưa cập nhật thông tin Ngân hàng. Vui lòng thanh toán tiền mặt khi nhận xe hoặc liên hệ trực tiếp chủ xe.
+                        {paymentError || 'Đang tạo mã thanh toán...'}
                       </div>
                     )}
                   </div>
 
+                  {rentalResult.status !== 'PENDING_APPROVAL' && payment?.qrImageUrl && (
                   <button 
                     onClick={handlePaymentDone}
                     className="mt-8 btn-book-now text-slate-900 font-bold px-10 py-3.5 rounded-full hover:scale-105 transition-transform duration-300 shadow-md focus:outline-none focus:ring-2 focus:ring-[#00E5FF]/40"
                   >
                     Đã thanh toán
                   </button>
+                  )}
                 </div>
               )}
 

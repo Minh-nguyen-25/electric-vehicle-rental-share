@@ -1,5 +1,9 @@
 package evrent.controller;
 
+import evrent.dto.response.RentalBookingResponse;
+import evrent.dto.response.RentalResponse;
+import evrent.dto.response.ResponseMapper;
+
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -24,79 +28,81 @@ import java.util.UUID;
 public class RentalController {
 
     private final RentalService rentalService;
+    private final ResponseMapper mapper;
 
     @GetMapping
-    public ResponseEntity<ApiResponse<List<Rental>>> getAllRentals(
+    public ResponseEntity<ApiResponse<List<RentalResponse>>> getAllRentals(
             @RequestParam(required = false) UUID userId) {
         List<Rental> rentals = (userId != null)
                 ? rentalService.getRentalsByUserId(userId)
                 : rentalService.getAllRentals();
-        return ResponseEntity.ok(ApiResponse.success(rentals));
+        return ResponseEntity.ok(ApiResponse.success(mapper.rentals(rentals)));
     }
 
     @GetMapping("/me")
-    public ResponseEntity<ApiResponse<List<Rental>>> getMyRentals() {
-        return ResponseEntity.ok(ApiResponse.success(rentalService.getMyRentals()));
+    public ResponseEntity<ApiResponse<List<RentalResponse>>> getMyRentals() {
+        return ResponseEntity.ok(ApiResponse.success(mapper.rentals(rentalService.getMyRentals())));
     }
 
     @GetMapping("/owner")
-    public ResponseEntity<ApiResponse<List<Rental>>> getOwnerRentals(
+    public ResponseEntity<ApiResponse<List<RentalResponse>>> getOwnerRentals(
             @RequestParam(required = false) RentalStatus status) {
-        return ResponseEntity.ok(ApiResponse.success(rentalService.getOwnerRentals(status)));
+        return ResponseEntity.ok(ApiResponse.success(mapper.rentals(rentalService.getOwnerRentals(status))));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<Rental>> getRentalById(@PathVariable UUID id) {
+    public ResponseEntity<ApiResponse<RentalResponse>> getRentalById(@PathVariable UUID id) {
         Rental rental = rentalService.getRentalById(id);
-        return ResponseEntity.ok(ApiResponse.success(rental));
+        return ResponseEntity.ok(ApiResponse.success(mapper.rental(rental)));
     }
 
     @PostMapping
-    public ResponseEntity<ApiResponse<RentalService.RentalBookingResult>> createRental(
+    public ResponseEntity<ApiResponse<RentalBookingResponse>> createRental(
             @Valid @RequestBody CreateRentalRequest request) {
-        RentalService.RentalBookingResult result = rentalService.createRental(request);
+        RentalService.RentalBookingResult booked = rentalService.createRental(request);
+        RentalBookingResponse result = new RentalBookingResponse(mapper.rental(booked.rental()), booked.payment());
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success(result, "Yêu cầu thuê xe đã được tạo, vui lòng chờ chủ xe duyệt"));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<ApiResponse<Rental>> updateRental(
+    public ResponseEntity<ApiResponse<RentalResponse>> updateRental(
             @PathVariable UUID id,
             @RequestBody UpdateRentalRequest request) {
         Rental updated = rentalService.updateRental(id, request);
-        return ResponseEntity.ok(ApiResponse.success(updated, "Rental updated successfully"));
+        return ResponseEntity.ok(ApiResponse.success(mapper.rental(updated), "Rental updated successfully"));
     }
 
     @PostMapping("/{id}/cancel")
-    public ResponseEntity<ApiResponse<Rental>> cancelRental(
+    public ResponseEntity<ApiResponse<RentalResponse>> cancelRental(
             @PathVariable UUID id,
             @RequestBody(required = false) CancelRentalRequest request) {
         Rental cancelled = rentalService.cancelRental(id, request != null ? request : new CancelRentalRequest());
-        return ResponseEntity.ok(ApiResponse.success(cancelled, "Rental cancelled successfully"));
+        return ResponseEntity.ok(ApiResponse.success(mapper.rental(cancelled), "Rental cancelled successfully"));
     }
 
     @PostMapping("/{id}/approve")
-    public ResponseEntity<ApiResponse<Rental>> approveRental(
+    public ResponseEntity<ApiResponse<RentalResponse>> approveRental(
             @PathVariable UUID id,
             @RequestBody(required = false) ApproveRentalRequest request) {
         Rental rental = rentalService.approveRental(id, request != null ? request : new ApproveRentalRequest());
-        return ResponseEntity.ok(ApiResponse.success(rental, "Rental approved. User can choose payment method"));
+        return ResponseEntity.ok(ApiResponse.success(mapper.rental(rental), "Rental approved. User can choose payment method"));
     }
 
     @PostMapping("/{id}/reject")
-    public ResponseEntity<ApiResponse<Rental>> rejectRental(
+    public ResponseEntity<ApiResponse<RentalResponse>> rejectRental(
             @PathVariable UUID id,
             @RequestParam(required = false) String reason) {
         Rental rental = rentalService.rejectRental(id, reason);
-        return ResponseEntity.ok(ApiResponse.success(rental, "Rental rejected"));
+        return ResponseEntity.ok(ApiResponse.success(mapper.rental(rental), "Rental rejected"));
     }
 
     @PatchMapping("/{id}/status")
-    public ResponseEntity<ApiResponse<Rental>> updateRentalStatus(
+    public ResponseEntity<ApiResponse<RentalResponse>> updateRentalStatus(
             @PathVariable UUID id,
             @RequestParam RentalStatus status) {
         Rental updated = rentalService.updateRentalStatus(id, status);
-        return ResponseEntity.ok(ApiResponse.success(updated, "Rental status updated"));
+        return ResponseEntity.ok(ApiResponse.success(mapper.rental(updated), "Rental status updated"));
     }
 
     @PostMapping("/{id}/telemetry")
@@ -132,9 +138,9 @@ public class RentalController {
     }
 
     @PostMapping("/{id}/return")
-    public ResponseEntity<ApiResponse<Rental>> returnVehicle(@PathVariable UUID id) {
+    public ResponseEntity<ApiResponse<RentalResponse>> returnVehicle(@PathVariable UUID id) {
         Rental returnedRental = rentalService.returnVehicle(id);
-        return ResponseEntity.ok(ApiResponse.success(returnedRental, "Trả xe thành công"));
+        return ResponseEntity.ok(ApiResponse.success(mapper.rental(returnedRental), "Trả xe thành công"));
     }
 
     @GetMapping("/vehicle/{vehicleId}/booked-slots")

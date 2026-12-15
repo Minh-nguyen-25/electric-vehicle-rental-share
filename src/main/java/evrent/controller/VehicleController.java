@@ -1,5 +1,8 @@
 package evrent.controller;
 
+import evrent.dto.response.ResponseMapper;
+import evrent.dto.response.VehicleResponse;
+
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -20,10 +23,11 @@ import java.util.UUID;
 public class VehicleController {
 
     private final VehicleService vehicleService;
+    private final ResponseMapper mapper;
     private final evrent.security.TrackingAuthorizer trackingAuthorizer;
 
     @GetMapping
-    public ResponseEntity<ApiResponse<List<Vehicle>>> getAllVehicles(
+    public ResponseEntity<ApiResponse<List<VehicleResponse>>> getAllVehicles(
             @RequestParam(required = false) VehicleStatus status,
             @RequestParam(required = false) UUID ownerId,
             @RequestParam(required = false) java.time.LocalDateTime startTime,
@@ -41,62 +45,62 @@ public class VehicleController {
                     .filter(v -> v.getStatus() != VehicleStatus.MAINTENANCE)
                     .toList();
         }
-        return ResponseEntity.ok(ApiResponse.success(vehicles));
+        return ResponseEntity.ok(ApiResponse.success(mapper.vehicles(vehicles)));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<Vehicle>> getVehicleById(@PathVariable UUID id) {
+    public ResponseEntity<ApiResponse<VehicleResponse>> getVehicleById(@PathVariable UUID id) {
         Vehicle vehicle = vehicleService.getVehicleById(id);
-        return ResponseEntity.ok(ApiResponse.success(vehicle));
+        return ResponseEntity.ok(ApiResponse.success(mapper.vehicle(vehicle)));
     }
 
     @GetMapping("/me")
-    public ResponseEntity<ApiResponse<List<Vehicle>>> getMyVehicles() {
+    public ResponseEntity<ApiResponse<List<VehicleResponse>>> getMyVehicles() {
         List<Vehicle> vehicles = vehicleService.getMyVehicles();
-        return ResponseEntity.ok(ApiResponse.success(vehicles));
+        return ResponseEntity.ok(ApiResponse.success(mapper.vehicles(vehicles)));
     }
 
     @GetMapping("/nearby")
-    public ResponseEntity<ApiResponse<List<Vehicle>>> getNearbyVehicles(
+    public ResponseEntity<ApiResponse<List<VehicleResponse>>> getNearbyVehicles(
             @RequestParam Double lat,
             @RequestParam Double lng,
             @RequestParam(defaultValue = "10.0") Double radiusKm,
             @RequestParam(required = false) java.time.LocalDateTime startTime,
             @RequestParam(required = false) java.time.LocalDateTime endTime) {
         List<Vehicle> vehicles = vehicleService.getNearbyVehicles(lat, lng, radiusKm, startTime, endTime);
-        return ResponseEntity.ok(ApiResponse.success(vehicles));
+        return ResponseEntity.ok(ApiResponse.success(mapper.vehicles(vehicles)));
     }
 
     @PostMapping
-    public ResponseEntity<ApiResponse<Vehicle>> createVehicle(@Valid @RequestBody CreateVehicleRequest request) {
+    public ResponseEntity<ApiResponse<VehicleResponse>> createVehicle(@Valid @RequestBody CreateVehicleRequest request) {
         Vehicle created = vehicleService.createVehicle(request);
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success(created, "Vehicle created successfully"));
+                .body(ApiResponse.success(mapper.vehicle(created), "Vehicle created successfully"));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<ApiResponse<Vehicle>> updateVehicle(
+    public ResponseEntity<ApiResponse<VehicleResponse>> updateVehicle(
             @PathVariable UUID id, 
             @Valid @RequestBody evrent.dto.UpdateVehicleRequest request) {
         Vehicle updated = vehicleService.updateVehicle(id, request);
-        return ResponseEntity.ok(ApiResponse.success(updated, "Vehicle updated successfully"));
+        return ResponseEntity.ok(ApiResponse.success(mapper.vehicle(updated), "Vehicle updated successfully"));
     }
 
     @PatchMapping("/{id}/status")
-    public ResponseEntity<ApiResponse<Vehicle>> updateVehicleStatus(
+    public ResponseEntity<ApiResponse<VehicleResponse>> updateVehicleStatus(
             @PathVariable UUID id,
             @RequestParam VehicleStatus status) {
         Vehicle updated = vehicleService.updateVehicleStatus(id, status);
-        return ResponseEntity.ok(ApiResponse.success(updated, "Vehicle status updated"));
+        return ResponseEntity.ok(ApiResponse.success(mapper.vehicle(updated), "Vehicle status updated"));
     }
 
     @PatchMapping("/{id}/telemetry")
-    public ResponseEntity<ApiResponse<Vehicle>> updateVehicleTelemetry(
+    public ResponseEntity<ApiResponse<VehicleResponse>> updateVehicleTelemetry(
             @PathVariable UUID id,
             @RequestParam(required = false) Double lat,
             @RequestParam(required = false) Double lng) {
         Vehicle updated = vehicleService.updateVehicleLocation(id, lat, lng);
-        return ResponseEntity.ok(ApiResponse.success(updated, "Telemetry updated"));
+        return ResponseEntity.ok(ApiResponse.success(mapper.vehicle(updated), "Telemetry updated"));
     }
 
     /** Cấp (hoặc xoay vòng) device key cho thiết bị GPS của xe. Key chỉ hiển thị một lần. */
