@@ -1,5 +1,6 @@
 package evrent.dto;
 
+import evrent.security.RateLimitAspect;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import lombok.AllArgsConstructor;
@@ -9,7 +10,7 @@ import lombok.NoArgsConstructor;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class SubmitOAuthEmailRequest implements evrent.security.RateLimitAspect.LoginIdentifier {
+public class SubmitOAuthEmailRequest implements RateLimitAspect.LoginIdentifier {
     @NotBlank(message = "Nhà cung cấp không được để trống.")
     private String provider;
 

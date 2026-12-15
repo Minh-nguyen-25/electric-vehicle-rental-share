@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.geo.Circle;
 import org.springframework.data.geo.Distance;
 import org.springframework.data.geo.GeoResults;
+import org.springframework.data.geo.Metrics;
 import org.springframework.data.geo.Point;
 import org.springframework.data.redis.connection.RedisGeoCommands;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -30,7 +31,7 @@ public class RedisGeoService {
 
     public List<String> findNearbyVehicles(double lat, double lng, double radiusKm) {
         Point center = new Point(lng, lat);
-        Distance radius = new Distance(radiusKm, org.springframework.data.geo.Metrics.KILOMETERS);
+        Distance radius = new Distance(radiusKm, Metrics.KILOMETERS);
         Circle circle = new Circle(center, radius);
 
         RedisGeoCommands.GeoRadiusCommandArgs args = RedisGeoCommands.GeoRadiusCommandArgs.newGeoRadiusArgs()

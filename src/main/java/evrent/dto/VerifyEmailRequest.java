@@ -1,12 +1,13 @@
 package evrent.dto;
 
+import evrent.security.RateLimitAspect;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import lombok.Data;
 
 @Data
-public class VerifyEmailRequest implements evrent.security.RateLimitAspect.LoginIdentifier {
+public class VerifyEmailRequest implements RateLimitAspect.LoginIdentifier {
     @NotBlank
     @Email
     private String email;

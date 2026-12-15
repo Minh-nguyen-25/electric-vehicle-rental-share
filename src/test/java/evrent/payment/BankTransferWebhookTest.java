@@ -1,6 +1,5 @@
 package evrent.payment;
 
-import evrent.entity.Notification;
 import evrent.entity.Payment;
 import evrent.entity.Profile;
 import evrent.entity.Rental;
@@ -11,20 +10,20 @@ import evrent.enums.PaymentType;
 import evrent.enums.RentalStatus;
 import evrent.enums.Role;
 import evrent.enums.VehicleType;
+import evrent.integration.VietQRClient;
 import evrent.repository.NotificationRepository;
 import evrent.repository.PaymentRepository;
 import evrent.repository.RentalRepository;
 import evrent.support.AbstractIntegrationTest;
+import evrent.support.ConcurrentTestRunner;
 import evrent.support.TestAuthHelper;
 import evrent.support.TestDataFactory;
-import evrent.integration.VietQRClient;
 import org.junit.jupiter.api.Test;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.mockito.ArgumentMatchers;
 import org.mockito.Mockito;
-import evrent.support.ConcurrentTestRunner;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.ObjectMapper;
 

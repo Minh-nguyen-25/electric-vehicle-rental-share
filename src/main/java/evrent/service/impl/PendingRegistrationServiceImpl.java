@@ -1,8 +1,6 @@
 package evrent.service.impl;
 
-import tools.jackson.databind.ObjectMapper;
 import evrent.dto.PendingRegistration;
-import evrent.exception.BadRequestException;
 import evrent.service.PendingRegistrationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -10,6 +8,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;

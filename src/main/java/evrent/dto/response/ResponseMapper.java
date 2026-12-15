@@ -5,6 +5,7 @@ import evrent.entity.Vehicle;
 import evrent.enums.VehicleStatus;
 import evrent.security.SecurityUtils;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -62,7 +63,7 @@ public class ResponseMapper {
         }
         try {
             return ownerId != null && ownerId.equals(securityUtils.currentProfileId());
-        } catch (org.springframework.security.access.AccessDeniedException anonymous) {
+        } catch (AccessDeniedException anonymous) {
             return false;
         }
     }

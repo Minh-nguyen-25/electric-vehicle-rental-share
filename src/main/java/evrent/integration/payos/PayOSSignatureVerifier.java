@@ -4,15 +4,16 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 
 /**
  * Computes and verifies PayOS webhook signatures (HMAC-SHA256 over the sorted
@@ -56,7 +57,7 @@ public class PayOSSignatureVerifier {
 
     static String canonicalize(Map<String, Object> data) {
         List<String> keys = new ArrayList<>(data.keySet());
-        java.util.Collections.sort(keys);
+        Collections.sort(keys);
         StringBuilder sb = new StringBuilder();
         for (String k : keys) {
             if (sb.length() > 0) sb.append('&');

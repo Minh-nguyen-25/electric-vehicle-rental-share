@@ -1,24 +1,23 @@
 package evrent.controller;
 
-import evrent.enums.RateLimitType;
-
 import evrent.annotation.RateLimit;
-
-import jakarta.validation.Valid;
-
 import evrent.dto.TripConversationDTO;
 import evrent.dto.TripMessageDTO;
+import evrent.enums.RateLimitType;
 import evrent.enums.TripMessageType;
 import evrent.exception.BadRequestException;
 import evrent.security.ChatAccessGuard;
 import evrent.service.FileUploadService;
 import evrent.service.TripConversationService;
 import evrent.service.TripMessageService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.time.LocalDateTime;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
@@ -65,8 +64,8 @@ public class TripChatController {
     public ResponseEntity<List<TripMessageDTO>> getMessages(
             @PathVariable UUID conversationId,
             @RequestParam(value = "before", required = false)
-            @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME)
-            java.time.LocalDateTime before,
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+            LocalDateTime before,
             @RequestParam(value = "limit", defaultValue = "50") int limit) {
         return ResponseEntity.ok(messageService.getMessages(conversationId, before, limit));
     }

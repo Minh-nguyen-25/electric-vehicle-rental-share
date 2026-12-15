@@ -1,14 +1,21 @@
 package evrent.service;
 
+import evrent.dto.LocationTrackingRequest;
+import evrent.entity.Profile;
 import evrent.entity.Rental;
 import evrent.enums.RentalStatus;
+import evrent.enums.Role;
 import evrent.repository.RentalRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 @Slf4j
 @Service
@@ -80,11 +87,11 @@ public class MockTelemetryService {
     
     public void simulateTelemetry() {
         // Set a fake Admin SecurityContext to bypass ensureRentalViewer
-        evrent.entity.Profile adminProfile = new evrent.entity.Profile();
-        adminProfile.setId(java.util.UUID.randomUUID());
-        adminProfile.setRole(evrent.enums.Role.ADMIN);
-        org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
-            new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(adminProfile, null, java.util.List.of())
+        Profile adminProfile = new Profile();
+        adminProfile.setId(UUID.randomUUID());
+        adminProfile.setRole(Role.ADMIN);
+        SecurityContextHolder.getContext().setAuthentication(
+            new UsernamePasswordAuthenticationToken(adminProfile, null, List.of())
         );
 
         try {
@@ -104,7 +111,7 @@ public class MockTelemetryService {
             rentalTrackingService.recordTrackingData(rental.getId(), lat, lng, 40.0, 95);
             
             // Gọi LocationTrackingService để đẩy lên Redis -> WebSocket
-            evrent.dto.LocationTrackingRequest trackReq = new evrent.dto.LocationTrackingRequest();
+            LocationTrackingRequest trackReq = new LocationTrackingRequest();
             trackReq.setVehicleId(rental.getVehicleId());
             trackReq.setLatitude(lat);
             trackReq.setLongitude(lng);
@@ -113,7 +120,7 @@ public class MockTelemetryService {
             locationTrackingService.processLocation(trackReq);
             
             log.info("📍 Mock Telemetry: Đã cập nhật tọa độ xe {} lên [{}, {}] lúc {}", 
-                      rental.getVehicleId(), lat, lng, java.time.LocalDateTime.now());
+                      rental.getVehicleId(), lat, lng, LocalDateTime.now());
 
             // Tiến tới điểm tiếp theo
             currentIndex++;
@@ -123,7 +130,7 @@ public class MockTelemetryService {
                 currentIndex = ROUTE.length - 1; 
             }
         } finally {
-            org.springframework.security.core.context.SecurityContextHolder.clearContext();
+            SecurityContextHolder.clearContext();
         }
     }
 }

@@ -1,14 +1,16 @@
 package evrent.controller;
 
+import evrent.dto.ApiResponse;
+import evrent.dto.CreateReviewRequest;
+import evrent.dto.OwnerReviewStatsResponse;
+import evrent.dto.ReviewResponse;
+import evrent.entity.Review;
+import evrent.service.ReviewService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import evrent.dto.ApiResponse;
-import evrent.dto.CreateReviewRequest;
-import evrent.entity.Review;
-import evrent.service.ReviewService;
 
 import java.util.List;
 import java.util.UUID;
@@ -34,14 +36,14 @@ public class ReviewController {
     }
 
     @GetMapping("/owner/{ownerId}")
-    public ResponseEntity<ApiResponse<List<evrent.dto.ReviewResponse>>> getReviewsByOwner(@PathVariable UUID ownerId) {
-        List<evrent.dto.ReviewResponse> reviews = reviewService.getReviewsByOwnerId(ownerId);
+    public ResponseEntity<ApiResponse<List<ReviewResponse>>> getReviewsByOwner(@PathVariable UUID ownerId) {
+        List<ReviewResponse> reviews = reviewService.getReviewsByOwnerId(ownerId);
         return ResponseEntity.ok(ApiResponse.success(reviews));
     }
 
     @GetMapping("/owner/{ownerId}/stats")
-    public ResponseEntity<ApiResponse<evrent.dto.OwnerReviewStatsResponse>> getOwnerReviewStats(@PathVariable UUID ownerId) {
-        evrent.dto.OwnerReviewStatsResponse stats = reviewService.getOwnerReviewStats(ownerId);
+    public ResponseEntity<ApiResponse<OwnerReviewStatsResponse>> getOwnerReviewStats(@PathVariable UUID ownerId) {
+        OwnerReviewStatsResponse stats = reviewService.getOwnerReviewStats(ownerId);
         return ResponseEntity.ok(ApiResponse.success(stats));
     }
 }

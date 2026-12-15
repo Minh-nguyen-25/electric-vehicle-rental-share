@@ -1,12 +1,16 @@
 package evrent.repository;
 
+import evrent.entity.TripMessage;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
-import evrent.entity.TripMessage;
 
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Repository
@@ -16,15 +20,15 @@ public interface TripMessageRepository extends JpaRepository<TripMessage, UUID> 
     List<TripMessage> findByConversationIdAndIsDeletedFalseOrderBySentAtAsc(UUID conversationId);
 
     /** Newest page of a conversation (caller reverses to chronological order). */
-    List<TripMessage> findByConversationIdAndIsDeletedFalseOrderBySentAtDesc(UUID conversationId, org.springframework.data.domain.Pageable page);
+    List<TripMessage> findByConversationIdAndIsDeletedFalseOrderBySentAtDesc(UUID conversationId, Pageable page);
 
     /** Page of messages strictly older than a cursor. */
     List<TripMessage> findByConversationIdAndIsDeletedFalseAndSentAtBeforeOrderBySentAtDesc(
-            UUID conversationId, java.time.LocalDateTime before, org.springframework.data.domain.Pageable page);
+            UUID conversationId, LocalDateTime before, Pageable page);
 
-    java.util.Optional<TripMessage> findFirstByConversationIdAndIsDeletedFalseOrderBySentAtDesc(UUID conversationId);
+    Optional<TripMessage> findFirstByConversationIdAndIsDeletedFalseOrderBySentAtDesc(UUID conversationId);
 
-    @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true)
+    @Modifying(clearAutomatically = true)
     @Query("UPDATE TripMessage m SET m.isRead = true WHERE m.conversationId = :convId " +
            "AND m.senderId <> :userId AND m.isRead = false")
     int markReadFor(@Param("convId") UUID conversationId, @Param("userId") UUID userId);

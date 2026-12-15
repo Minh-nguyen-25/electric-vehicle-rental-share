@@ -1,26 +1,33 @@
 package evrent.service.impl;
 
-import org.locationtech.jts.geom.Coordinate;
-import org.locationtech.jts.geom.GeometryFactory;
-import org.locationtech.jts.geom.Point;
-import org.locationtech.jts.geom.PrecisionModel;
-
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import evrent.dto.CreateVehicleRequest;
+import evrent.dto.UpdateVehicleRequest;
 import evrent.entity.Vehicle;
+import evrent.enums.RentalStatus;
 import evrent.enums.VehicleStatus;
 import evrent.enums.VehicleType;
 import evrent.exception.BadRequestException;
 import evrent.exception.ResourceNotFoundException;
+import evrent.repository.RentalRepository;
 import evrent.repository.VehicleRepository;
 import evrent.security.SecurityUtils;
+import evrent.service.RedisGeoService;
+import evrent.service.RoutingService;
 import evrent.service.VehicleService;
+import lombok.RequiredArgsConstructor;
+import org.locationtech.jts.geom.Coordinate;
+import org.locationtech.jts.geom.GeometryFactory;
+import org.locationtech.jts.geom.Point;
+import org.locationtech.jts.geom.PrecisionModel;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -29,10 +36,10 @@ import java.util.UUID;
 public class VehicleServiceImpl implements VehicleService {
 
     private final VehicleRepository vehicleRepository;
-    private final evrent.repository.RentalRepository rentalRepository;
+    private final RentalRepository rentalRepository;
     private final SecurityUtils securityUtils;
-    private final evrent.service.RedisGeoService redisGeoService;
-    private final evrent.service.RoutingService routingService;
+    private final RedisGeoService redisGeoService;
+    private final RoutingService routingService;
 
     @Override
     @Transactional(readOnly = true)
@@ -80,7 +87,7 @@ public class VehicleServiceImpl implements VehicleService {
         }
         
         // One query for every blocked vehicle instead of one query per vehicle.
-        java.util.Set<UUID> blocked = new java.util.HashSet<>(rentalRepository.findVehicleIdsBlockedBetween(startTime, endTime));
+        Set<UUID> blocked = new HashSet<>(rentalRepository.findVehicleIdsBlockedBetween(startTime, endTime));
         return vehicleRepository.findAll().stream()
                 .filter(v -> v.getStatus() != VehicleStatus.MAINTENANCE)
                 .filter(v -> !blocked.contains(v.getId()))
@@ -133,7 +140,7 @@ public class VehicleServiceImpl implements VehicleService {
     }
 
     @Override
-    public Vehicle updateVehicle(UUID id, evrent.dto.UpdateVehicleRequest request) {
+    public Vehicle updateVehicle(UUID id, UpdateVehicleRequest request) {
         Vehicle vehicle = getVehicleById(id);
         ensureVehicleOwnerOrAdmin(vehicle);
 
@@ -165,9 +172,9 @@ public class VehicleServiceImpl implements VehicleService {
         if (request.getStatus() != null && request.getStatus() != vehicle.getStatus()) {
             if (!request.isForceStatusChange()) {
                 boolean hasActiveRentals = rentalRepository.findByVehicleId(vehicle.getId()).stream()
-                        .anyMatch(r -> r.getStatus() == evrent.enums.RentalStatus.AWAITING_PAYMENT || 
-                                       r.getStatus() == evrent.enums.RentalStatus.PENDING_APPROVAL || 
-                                       (r.getStatus() == evrent.enums.RentalStatus.APPROVED && r.getEndTime().isAfter(LocalDateTime.now())));
+                        .anyMatch(r -> r.getStatus() == RentalStatus.AWAITING_PAYMENT || 
+                                       r.getStatus() == RentalStatus.PENDING_APPROVAL || 
+                                       (r.getStatus() == RentalStatus.APPROVED && r.getEndTime().isAfter(LocalDateTime.now())));
                 if (hasActiveRentals) {
                     throw new BadRequestException("ACTIVE_RENTAL_WARNING");
                 }
@@ -235,7 +242,7 @@ public class VehicleServiceImpl implements VehicleService {
     }
 
     @Override
-    public List<Vehicle> getNearbyVehicles(Double lat, Double lng, Double radiusKm, java.time.LocalDateTime startTime, java.time.LocalDateTime endTime) {
+    public List<Vehicle> getNearbyVehicles(Double lat, Double lng, Double radiusKm, LocalDateTime startTime, LocalDateTime endTime) {
         // Step 1: Use Redis (straight-line) with a larger radius to get candidates (x1.5)
         List<String> nearbyIds = redisGeoService.findNearbyVehicles(lat, lng, radiusKm * 1.5);
         if (nearbyIds.isEmpty()) return new ArrayList<>();
@@ -246,11 +253,11 @@ public class VehicleServiceImpl implements VehicleService {
         // Filter out vehicles that don't have currentLat/currentLng or are in maintenance
         candidateVehicles = candidateVehicles.stream()
             .filter(v -> v.getCurrentLat() != null && v.getCurrentLng() != null)
-            .filter(v -> v.getStatus() != evrent.enums.VehicleStatus.MAINTENANCE)
+            .filter(v -> v.getStatus() != VehicleStatus.MAINTENANCE)
             .toList();
 
         if (startTime != null && endTime != null) {
-            java.util.Set<UUID> blocked = new java.util.HashSet<>(rentalRepository.findVehicleIdsBlockedBetween(startTime, endTime));
+            Set<UUID> blocked = new HashSet<>(rentalRepository.findVehicleIdsBlockedBetween(startTime, endTime));
             candidateVehicles = candidateVehicles.stream()
                 .filter(v -> !blocked.contains(v.getId()))
                 .toList();
@@ -288,7 +295,7 @@ public class VehicleServiceImpl implements VehicleService {
     private void ensureVehicleOwnerOrAdmin(Vehicle vehicle) {
         securityUtils.requireOwnerOrAdmin();
         if (!securityUtils.isAdmin() && !securityUtils.currentProfileId().equals(vehicle.getOwnerId())) {
-            throw new org.springframework.security.access.AccessDeniedException("Bạn không có quyền quản lý xe này.");
+            throw new AccessDeniedException("Bạn không có quyền quản lý xe này.");
         }
     }
 }

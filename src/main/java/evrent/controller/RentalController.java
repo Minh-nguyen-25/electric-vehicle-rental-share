@@ -1,27 +1,26 @@
 package evrent.controller;
 
-import evrent.enums.RateLimitType;
-
 import evrent.annotation.RateLimit;
-
+import evrent.dto.ApiResponse;
+import evrent.dto.ApproveRentalRequest;
+import evrent.dto.CancelRentalRequest;
+import evrent.dto.ConfirmPaymentRequest;
+import evrent.dto.CreateRentalRequest;
+import evrent.dto.UpdateRentalRequest;
 import evrent.dto.response.RentalBookingResponse;
 import evrent.dto.response.RentalResponse;
 import evrent.dto.response.ResponseMapper;
-
+import evrent.entity.Rental;
+import evrent.entity.RentalTracking;
+import evrent.enums.RateLimitType;
+import evrent.enums.RentalStatus;
+import evrent.service.RentalService;
+import evrent.service.RentalTrackingService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import evrent.dto.ApproveRentalRequest;
-import evrent.dto.ApiResponse;
-import evrent.dto.CreateRentalRequest;
-import evrent.dto.UpdateRentalRequest;
-import evrent.dto.CancelRentalRequest;
-import evrent.entity.Rental;
-import evrent.entity.RentalTracking;
-import evrent.enums.RentalStatus;
-import evrent.service.RentalService;
 
 import java.util.List;
 import java.util.UUID;
@@ -32,7 +31,7 @@ import java.util.UUID;
 public class RentalController {
 
     private final RentalService rentalService;
-    private final evrent.service.RentalTrackingService rentalTrackingService;
+    private final RentalTrackingService rentalTrackingService;
     private final ResponseMapper mapper;
 
     @GetMapping
@@ -137,7 +136,7 @@ public class RentalController {
     @PostMapping("/{id}/confirm-payment")
     public ResponseEntity<ApiResponse<Void>> confirmPayment(
             @PathVariable UUID id,
-            @Valid @RequestBody evrent.dto.ConfirmPaymentRequest request) {
+            @Valid @RequestBody ConfirmPaymentRequest request) {
         String orderCode = request.orderCode();
         rentalService.confirmPayment(id, orderCode);
         return ResponseEntity.ok(ApiResponse.success(null, "Xác nhận thanh toán thành công"));

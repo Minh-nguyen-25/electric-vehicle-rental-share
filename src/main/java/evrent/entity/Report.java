@@ -1,8 +1,9 @@
 package evrent.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import evrent.enums.ReportStatus;
 import jakarta.persistence.*;
 import lombok.*;
-import evrent.enums.ReportStatus;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -24,7 +25,7 @@ public class Report {
     @Column(name = "reporter_id", nullable = false)
     private UUID reporterId;
 
-    @com.fasterxml.jackson.annotation.JsonIgnore
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "reporter_id", insertable = false, updatable = false)
     private Profile reporter;
@@ -32,7 +33,7 @@ public class Report {
     @Column(name = "reported_user_id", nullable = false)
     private UUID reportedUserId;
 
-    @com.fasterxml.jackson.annotation.JsonIgnore
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "reported_user_id", insertable = false, updatable = false)
     private Profile reportedUser;

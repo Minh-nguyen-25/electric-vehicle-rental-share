@@ -1,14 +1,19 @@
 package evrent.service.impl;
 
 import evrent.dto.*;
+import evrent.dto.response.ProfileResponse;
 import evrent.entity.Profile;
 import evrent.entity.UserProvider;
 import evrent.enums.Role;
 import evrent.exception.BadRequestException;
 import evrent.exception.ResourceNotFoundException;
+import evrent.exception.UnauthorizedException;
 import evrent.repository.ProfileRepository;
 import evrent.repository.UserProviderRepository;
+import evrent.security.AuthTokenIssuer;
 import evrent.security.JwtService;
+import evrent.security.LoginAttemptService;
+import evrent.security.RefreshTokenService;
 import evrent.security.SecurityUtils;
 import evrent.service.AuthService;
 import evrent.service.EmailService;
@@ -23,11 +28,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
-import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.HexFormat;
-import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
@@ -43,8 +47,8 @@ public class AuthServiceImpl implements AuthService {
     private static final String BAD_CREDENTIALS = "Sai email/số điện thoại hoặc mật khẩu. Vui lòng kiểm tra lại.";
 
     private final ProfileRepository profileRepository;
-    private final evrent.security.LoginAttemptService loginAttemptService;
-    private final evrent.security.RefreshTokenService refreshTokenService;
+    private final LoginAttemptService loginAttemptService;
+    private final RefreshTokenService refreshTokenService;
     private final UserProviderRepository userProviderRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
@@ -53,7 +57,7 @@ public class AuthServiceImpl implements AuthService {
     private final OtpService otpService;
     private final PendingRegistrationService pendingRegistrationService;
     private final StringRedisTemplate redisTemplate;
-    private final evrent.security.AuthTokenIssuer authTokenIssuer;
+    private final AuthTokenIssuer authTokenIssuer;
 
     @Override
     public AuthResponse registerWithPhone(RegisterWithPhoneRequest request) {
@@ -97,7 +101,7 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public AuthResponse login(LoginRequest request) {
-        java.util.Optional<Profile> found = profileRepository.findByEmail(normalizeEmail(request.getUsername()))
+        Optional<Profile> found = profileRepository.findByEmail(normalizeEmail(request.getUsername()))
                 .or(() -> profileRepository.findByPhone(request.getUsername()));
         if (found.isEmpty()) {
             // Same bcrypt cost as a real check, so response time does not reveal which accounts exist.
@@ -257,9 +261,9 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     // On token reuse the family revocation must commit even though we answer 401.
-    @Transactional(noRollbackFor = evrent.exception.UnauthorizedException.class)
+    @Transactional(noRollbackFor = UnauthorizedException.class)
     public AuthResponse refresh(String refreshToken) {
-        evrent.security.RefreshTokenService.Issued issued = refreshTokenService.rotate(refreshToken);
+        RefreshTokenService.Issued issued = refreshTokenService.rotate(refreshToken);
         Profile profile = issued.profile();
         return AuthResponse.builder()
                 .token(jwtService.generateToken(profile))
@@ -267,7 +271,7 @@ public class AuthServiceImpl implements AuthService {
                 .expiresIn(jwtService.accessTokenTtl().toSeconds())
                 .expiresInDays(refreshTokenService.refreshTokenTtl().toDays())
                 .refreshToken(issued.token())
-                .profile(evrent.dto.response.ProfileResponse.from(profile))
+                .profile(ProfileResponse.from(profile))
                 .build();
     }
 

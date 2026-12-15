@@ -1,12 +1,14 @@
 package evrent.dto;
 
+import evrent.enums.Role;
+import evrent.security.RateLimitAspect;
+import evrent.validation.StrongPassword;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 @Data
-public class RegisterWithPhoneRequest implements evrent.security.RateLimitAspect.LoginIdentifier {
+public class RegisterWithPhoneRequest implements RateLimitAspect.LoginIdentifier {
     @NotBlank
     private String fullName;
 
@@ -18,10 +20,10 @@ public class RegisterWithPhoneRequest implements evrent.security.RateLimitAspect
     private String email;
 
     @NotBlank
-    @evrent.validation.StrongPassword
+    @StrongPassword
     private String password;
 
-    private evrent.enums.Role role;
+    private Role role;
 
     @Override
     public String loginIdentifier() {

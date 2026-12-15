@@ -16,6 +16,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Optional;
 
 @Component
 @RequiredArgsConstructor
@@ -35,10 +36,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         String token = authHeader.substring(7);
-        java.util.Optional<JwtService.AccessToken> accessToken = SecurityContextHolder.getContext().getAuthentication() == null
-                ? jwtService.parseAccessToken(token) : java.util.Optional.empty();
+        Optional<JwtService.AccessToken> accessToken = SecurityContextHolder.getContext().getAuthentication() == null
+                ? jwtService.parseAccessToken(token) : Optional.empty();
         if (accessToken.isPresent()) {
-            java.util.Optional<Profile> profileOpt = profileRepository.findById(accessToken.get().profileId())
+            Optional<Profile> profileOpt = profileRepository.findById(accessToken.get().profileId())
                     .filter(accessToken.get()::isCurrentFor);
             if (profileOpt.isPresent()) {
                 Profile profile = profileOpt.get();

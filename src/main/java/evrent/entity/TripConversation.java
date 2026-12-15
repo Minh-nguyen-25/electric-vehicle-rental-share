@@ -1,5 +1,6 @@
 package evrent.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -25,7 +26,7 @@ public class TripConversation {
     @Column(name = "post_id", nullable = false)
     private UUID postId;
 
-    @com.fasterxml.jackson.annotation.JsonIgnore
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "post_id", insertable = false, updatable = false)
     private TripPost post;
@@ -33,7 +34,7 @@ public class TripConversation {
     @Column(name = "participant1_id", nullable = false)
     private UUID participant1Id; // Thường là chủ bài đăng
 
-    @com.fasterxml.jackson.annotation.JsonIgnore
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "participant1_id", insertable = false, updatable = false)
     private Profile participant1;
@@ -41,7 +42,7 @@ public class TripConversation {
     @Column(name = "participant2_id", nullable = false)
     private UUID participant2Id; // Người quan tâm
 
-    @com.fasterxml.jackson.annotation.JsonIgnore
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "participant2_id", insertable = false, updatable = false)
     private Profile participant2;

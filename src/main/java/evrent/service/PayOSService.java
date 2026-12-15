@@ -1,5 +1,6 @@
 package evrent.service;
 
+import evrent.exception.ExternalServiceException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -10,13 +11,11 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.stream.Collectors;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 
 @Service
 @RequiredArgsConstructor
@@ -68,12 +67,12 @@ public class PayOSService {
                 return (Map<String, Object>) body.get("data");
             } else {
                 log.error("PayOS Error: {}", body);
-                throw new evrent.exception.ExternalServiceException("PayOS refused to create the payment link");
+                throw new ExternalServiceException("PayOS refused to create the payment link");
             }
-        } catch (evrent.exception.ExternalServiceException e) {
+        } catch (ExternalServiceException e) {
             throw e;
         } catch (Exception e) {
-            throw new evrent.exception.ExternalServiceException("PayOS call failed", e);
+            throw new ExternalServiceException("PayOS call failed", e);
         }
     }
 

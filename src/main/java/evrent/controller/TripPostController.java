@@ -1,13 +1,12 @@
 package evrent.controller;
 
-import jakarta.validation.Valid;
-
 import evrent.dto.TripPostRequest;
 import evrent.dto.TripPostResponse;
 import evrent.enums.GenderPreference;
 import evrent.enums.TripPostType;
 import evrent.enums.TripVehicleType;
 import evrent.service.TripPostService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;

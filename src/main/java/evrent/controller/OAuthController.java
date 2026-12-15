@@ -1,20 +1,18 @@
 package evrent.controller;
 
-import evrent.enums.RateLimitType;
-
 import evrent.annotation.RateLimit;
-
-import jakarta.validation.Valid;
-import lombok.RequiredArgsConstructor;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
 import evrent.dto.ApiResponse;
 import evrent.dto.AuthResponse;
 import evrent.dto.ConfirmOAuthLinkRequest;
 import evrent.dto.OAuthLoginRequest;
 import evrent.dto.SubmitOAuthEmailRequest;
+import evrent.enums.RateLimitType;
 import evrent.service.OAuthLoginService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
 import java.util.Map;

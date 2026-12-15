@@ -1,6 +1,8 @@
 package evrent.controller;
 
 import evrent.integration.payos.PayOSSignatureVerifier;
+import evrent.observability.AppMetrics;
+import evrent.service.CommissionService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -14,9 +16,9 @@ import java.util.*;
 @Slf4j
 public class WebhookController {
 
-    private final evrent.service.CommissionService commissionService;
+    private final CommissionService commissionService;
     private final PayOSSignatureVerifier signatureVerifier;
-    private final evrent.observability.AppMetrics metrics;
+    private final AppMetrics metrics;
 
     @PostMapping("/payos")
     public ResponseEntity<Map<String, Object>> handlePayOSWebhook(@RequestBody Map<String, Object> payload) {

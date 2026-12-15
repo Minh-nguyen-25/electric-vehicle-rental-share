@@ -1,6 +1,5 @@
 package evrent.service;
 
-import tools.jackson.databind.ObjectMapper;
 import evrent.dto.LocationTrackingResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -8,6 +7,7 @@ import org.springframework.data.redis.connection.Message;
 import org.springframework.data.redis.connection.MessageListener;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Lắng nghe Redis Pub/Sub channel "vehicle_location_updates"

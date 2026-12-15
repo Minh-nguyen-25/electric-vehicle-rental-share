@@ -1,10 +1,12 @@
 package evrent.dto;
 
+import evrent.enums.VehicleStatus;
 import evrent.enums.VehicleType;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
+
 import java.util.List;
 
 @Data
@@ -42,7 +44,7 @@ public class UpdateVehicleRequest {
     @Min(value = 0, message = "Hourly rate must be non-negative")
     private Long hourlyRate;
 
-    private evrent.enums.VehicleStatus status;
+    private VehicleStatus status;
 
     @NotBlank(message = "Condition notes is required")
     private String conditionNotes;

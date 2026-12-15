@@ -1,7 +1,7 @@
 package evrent.dto;
 
+import evrent.validation.StrongPassword;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 @Data
@@ -10,6 +10,6 @@ public class ChangePasswordRequest {
     private String currentPassword;
 
     @NotBlank
-    @evrent.validation.StrongPassword
+    @StrongPassword
     private String newPassword;
 }

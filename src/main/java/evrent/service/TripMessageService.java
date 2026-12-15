@@ -1,6 +1,8 @@
 package evrent.service;
 
 import evrent.dto.TripMessageDTO;
+
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -10,5 +12,5 @@ public interface TripMessageService {
     
     // Lấy lịch sử tin nhắn
     /** Up to {@code limit} messages older than {@code before} (newest page when null), oldest first. */
-    List<TripMessageDTO> getMessages(UUID conversationId, java.time.LocalDateTime before, int limit);
+    List<TripMessageDTO> getMessages(UUID conversationId, LocalDateTime before, int limit);
 }

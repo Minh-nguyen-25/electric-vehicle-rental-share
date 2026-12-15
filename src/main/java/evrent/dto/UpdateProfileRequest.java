@@ -1,7 +1,7 @@
 package evrent.dto;
 
-import lombok.Data;
 import evrent.enums.Role;
+import lombok.Data;
 
 import java.time.LocalDate;
 

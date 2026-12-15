@@ -1,20 +1,23 @@
 package evrent.controller;
 
+import evrent.dto.ApiResponse;
+import evrent.dto.CreateVehicleRequest;
+import evrent.dto.UpdateVehicleRequest;
 import evrent.dto.response.ResponseMapper;
 import evrent.dto.response.VehicleResponse;
-
+import evrent.entity.Vehicle;
+import evrent.enums.VehicleStatus;
+import evrent.security.TrackingAuthorizer;
+import evrent.service.VehicleService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import evrent.dto.ApiResponse;
-import evrent.dto.CreateVehicleRequest;
-import evrent.entity.Vehicle;
-import evrent.enums.VehicleStatus;
-import evrent.service.VehicleService;
 
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -24,14 +27,14 @@ public class VehicleController {
 
     private final VehicleService vehicleService;
     private final ResponseMapper mapper;
-    private final evrent.security.TrackingAuthorizer trackingAuthorizer;
+    private final TrackingAuthorizer trackingAuthorizer;
 
     @GetMapping
     public ResponseEntity<ApiResponse<List<VehicleResponse>>> getAllVehicles(
             @RequestParam(required = false) VehicleStatus status,
             @RequestParam(required = false) UUID ownerId,
-            @RequestParam(required = false) java.time.LocalDateTime startTime,
-            @RequestParam(required = false) java.time.LocalDateTime endTime) {
+            @RequestParam(required = false) LocalDateTime startTime,
+            @RequestParam(required = false) LocalDateTime endTime) {
         
         List<Vehicle> vehicles;
         if (ownerId != null) {
@@ -65,8 +68,8 @@ public class VehicleController {
             @RequestParam Double lat,
             @RequestParam Double lng,
             @RequestParam(defaultValue = "10.0") Double radiusKm,
-            @RequestParam(required = false) java.time.LocalDateTime startTime,
-            @RequestParam(required = false) java.time.LocalDateTime endTime) {
+            @RequestParam(required = false) LocalDateTime startTime,
+            @RequestParam(required = false) LocalDateTime endTime) {
         List<Vehicle> vehicles = vehicleService.getNearbyVehicles(lat, lng, radiusKm, startTime, endTime);
         return ResponseEntity.ok(ApiResponse.success(mapper.vehicles(vehicles)));
     }
@@ -81,7 +84,7 @@ public class VehicleController {
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<VehicleResponse>> updateVehicle(
             @PathVariable UUID id, 
-            @Valid @RequestBody evrent.dto.UpdateVehicleRequest request) {
+            @Valid @RequestBody UpdateVehicleRequest request) {
         Vehicle updated = vehicleService.updateVehicle(id, request);
         return ResponseEntity.ok(ApiResponse.success(mapper.vehicle(updated), "Vehicle updated successfully"));
     }
@@ -105,9 +108,9 @@ public class VehicleController {
 
     /** Cấp (hoặc xoay vòng) device key cho thiết bị GPS của xe. Key chỉ hiển thị một lần. */
     @PostMapping("/{id}/device-key")
-    public ResponseEntity<ApiResponse<java.util.Map<String, String>>> issueDeviceKey(@PathVariable UUID id) {
+    public ResponseEntity<ApiResponse<Map<String, String>>> issueDeviceKey(@PathVariable UUID id) {
         String key = trackingAuthorizer.issueDeviceKey(id);
-        return ResponseEntity.ok(ApiResponse.success(java.util.Map.of("deviceKey", key),
+        return ResponseEntity.ok(ApiResponse.success(Map.of("deviceKey", key),
                 "Device key issued. Store it now; it will not be shown again."));
     }
 

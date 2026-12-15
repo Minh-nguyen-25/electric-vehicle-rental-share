@@ -1,11 +1,9 @@
 package evrent.controller;
 
-import evrent.enums.RateLimitType;
-
 import evrent.annotation.RateLimit;
-
 import evrent.dto.LocationTrackingRequest;
 import evrent.dto.LocationTrackingResponse;
+import evrent.enums.RateLimitType;
 import evrent.security.TrackingAuthorizer;
 import evrent.service.LocationTrackingService;
 import jakarta.validation.Valid;

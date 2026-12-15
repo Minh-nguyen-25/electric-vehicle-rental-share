@@ -1,8 +1,8 @@
 package evrent.repository;
 
+import evrent.entity.TripComment;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
-import evrent.entity.TripComment;
 
 import java.util.List;
 import java.util.UUID;

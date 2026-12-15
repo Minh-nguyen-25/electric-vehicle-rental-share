@@ -7,16 +7,20 @@ import evrent.entity.TripMessage;
 import evrent.repository.ProfileRepository;
 import evrent.repository.TripConversationRepository;
 import evrent.repository.TripMessageRepository;
+import evrent.security.ChatAccessGuard;
 import evrent.security.SecurityUtils;
 import evrent.service.TripMessageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
@@ -30,7 +34,7 @@ public class TripMessageServiceImpl implements TripMessageService {
     private final ProfileRepository profileRepository;
     private final SecurityUtils securityUtils;
     private final SimpMessagingTemplate messagingTemplate;
-    private final evrent.security.ChatAccessGuard chatAccessGuard;
+    private final ChatAccessGuard chatAccessGuard;
 
     @Override
     @Transactional
@@ -97,13 +101,13 @@ public class TripMessageServiceImpl implements TripMessageService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<TripMessageDTO> getMessages(UUID conversationId, java.time.LocalDateTime before, int limit) {
+    public List<TripMessageDTO> getMessages(UUID conversationId, LocalDateTime before, int limit) {
         chatAccessGuard.requireParticipant(conversationId);
-        org.springframework.data.domain.Pageable page = org.springframework.data.domain.PageRequest.of(0, Math.min(Math.max(limit, 1), 200));
+        Pageable page = PageRequest.of(0, Math.min(Math.max(limit, 1), 200));
         List<TripMessage> msgs = new ArrayList<>(before == null
                 ? messageRepository.findByConversationIdAndIsDeletedFalseOrderBySentAtDesc(conversationId, page)
                 : messageRepository.findByConversationIdAndIsDeletedFalseAndSentAtBeforeOrderBySentAtDesc(conversationId, before, page));
-        java.util.Collections.reverse(msgs);
+        Collections.reverse(msgs);
         List<TripMessageDTO> dtos = new ArrayList<>();
         for (TripMessage msg : msgs) {
             Profile sender = msg.getSender() != null ? msg.getSender() : profileRepository.findById(msg.getSenderId()).orElse(null);

@@ -1,16 +1,16 @@
 package evrent.entity;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import jakarta.persistence.*;
-import lombok.*;
 import evrent.enums.VehicleStatus;
 import evrent.enums.VehicleType;
+import jakarta.persistence.*;
+import lombok.*;
+import org.locationtech.jts.geom.Point;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import org.locationtech.jts.geom.Point;
 
 @Entity
 @Table(name = "vehicles")
@@ -34,7 +34,7 @@ public class Vehicle {
     @Column(name = "device_key_hash", length = 64)
     private String deviceKeyHash;
 
-    @com.fasterxml.jackson.annotation.JsonIgnore
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "owner_id", insertable = false, updatable = false)
     private Profile owner;
@@ -109,7 +109,7 @@ public class Vehicle {
     @Column(name = "home_lng")
     private Double homeLng;
 
-    @com.fasterxml.jackson.annotation.JsonIgnore
+    @JsonIgnore
     @Column(name = "location", columnDefinition = "geometry(Point, 4326)")
     private Point location;
 

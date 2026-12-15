@@ -1,6 +1,8 @@
 package evrent.exception;
 
 import evrent.dto.ApiResponse;
+import evrent.observability.AppMetrics;
+import evrent.observability.RequestIdFilter;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -23,9 +25,9 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.UUID;
 
 /**
  * Maps exceptions to API responses. Client mistakes get a 4xx with a safe message; anything
@@ -36,7 +38,7 @@ import java.util.UUID;
 @lombok.RequiredArgsConstructor
 public class GlobalExceptionHandler {
 
-    private final evrent.observability.AppMetrics metrics;
+    private final AppMetrics metrics;
 
     // ---------- domain exceptions ----------
 
@@ -114,7 +116,7 @@ public class GlobalExceptionHandler {
                         .success(false)
                         .message("Validation failed")
                         .data(errors)
-                        .timestamp(java.time.LocalDateTime.now())
+                        .timestamp(LocalDateTime.now())
                         .build());
     }
 
@@ -163,7 +165,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Object>> handleGenericException(Exception ex) {
-        String errorId = evrent.observability.RequestIdFilter.currentOrNew();
+        String errorId = RequestIdFilter.currentOrNew();
         log.error("Unhandled error [errorId={}]", errorId, ex);
         return error(HttpStatus.INTERNAL_SERVER_ERROR,
                 "Đã có lỗi xảy ra. Vui lòng thử lại sau. Mã lỗi: " + errorId);

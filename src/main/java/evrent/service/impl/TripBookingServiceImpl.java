@@ -5,21 +5,26 @@ import evrent.dto.TripBookingResponseDTO;
 import evrent.dto.TripMessageDTO;
 import evrent.entity.Profile;
 import evrent.entity.TripBooking;
+import evrent.entity.TripConversation;
 import evrent.entity.TripPost;
 import evrent.enums.TripBookingStatus;
 import evrent.enums.TripMessageType;
 import evrent.enums.TripPostStatus;
 import evrent.exception.BadRequestException;
+import evrent.exception.ConflictException;
 import evrent.exception.ResourceNotFoundException;
 import evrent.repository.ProfileRepository;
 import evrent.repository.TripBookingRepository;
 import evrent.repository.TripPostRepository;
+import evrent.security.ChatAccessGuard;
 import evrent.security.SecurityUtils;
 import evrent.service.NotificationService;
 import evrent.service.TripBookingService;
 import evrent.service.TripMessageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,7 +43,7 @@ public class TripBookingServiceImpl implements TripBookingService {
     private final SecurityUtils securityUtils;
     private final TripMessageService messageService;
     private final NotificationService notificationService;
-    private final evrent.security.ChatAccessGuard chatAccessGuard;
+    private final ChatAccessGuard chatAccessGuard;
 
     @Override
     @Transactional
@@ -249,7 +254,7 @@ public class TripBookingServiceImpl implements TripBookingService {
         TripPost post = postRepository.findById(postId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chuyến đi"));
         if (!securityUtils.isAdmin() && !post.getAuthorId().equals(securityUtils.currentProfileId())) {
-            throw new org.springframework.security.access.AccessDeniedException("Chỉ chủ bài đăng mới xem được danh sách đặt chỗ.");
+            throw new AccessDeniedException("Chỉ chủ bài đăng mới xem được danh sách đặt chỗ.");
         }
         return bookingRepository.findByPostId(postId).stream()
                 .map(this::mapToResponse)
@@ -259,14 +264,14 @@ public class TripBookingServiceImpl implements TripBookingService {
     private void saveSeatsOrConflict(TripPost post) {
         try {
             postRepository.saveAndFlush(post);
-        } catch (org.springframework.dao.OptimisticLockingFailureException ex) {
-            throw new evrent.exception.ConflictException("Số ghế của chuyến đi vừa thay đổi. Vui lòng tải lại và thử lại.");
+        } catch (OptimisticLockingFailureException ex) {
+            throw new ConflictException("Số ghế của chuyến đi vừa thay đổi. Vui lòng tải lại và thử lại.");
         }
     }
 
     /** Tin nhắn hệ thống chỉ được gửi vào cuộc trò chuyện của chính bài đăng đó, mà người gọi tham gia. */
     private void requireConversationOfPost(UUID conversationId, UUID postId) {
-        evrent.entity.TripConversation conv = chatAccessGuard.requireParticipant(conversationId);
+        TripConversation conv = chatAccessGuard.requireParticipant(conversationId);
         if (!postId.equals(conv.getPostId())) {
             throw new BadRequestException("Cuộc trò chuyện không thuộc bài đăng này.");
         }
@@ -274,7 +279,7 @@ public class TripBookingServiceImpl implements TripBookingService {
 
     private TripBookingResponseDTO mapToResponse(TripBooking booking) {
         Profile pass = booking.getPassenger() != null ? booking.getPassenger() : profileRepository.findById(booking.getPassengerId()).orElse(null);
-        evrent.entity.TripPost post = booking.getPost() != null ? booking.getPost() : postRepository.findById(booking.getPostId()).orElse(null);
+        TripPost post = booking.getPost() != null ? booking.getPost() : postRepository.findById(booking.getPostId()).orElse(null);
         Profile author = post != null ? profileRepository.findById(post.getAuthorId()).orElse(null) : null;
         
         return TripBookingResponseDTO.builder()

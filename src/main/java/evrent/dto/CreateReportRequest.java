@@ -1,8 +1,8 @@
 package evrent.dto;
 
 import jakarta.validation.constraints.*;
-
 import lombok.*;
+
 import java.util.UUID;
 
 @Getter

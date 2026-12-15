@@ -1,8 +1,10 @@
 package evrent.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import evrent.enums.RentalStatus;
 import jakarta.persistence.*;
 import lombok.*;
-import evrent.enums.RentalStatus;
+import org.hibernate.annotations.Formula;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -24,7 +26,7 @@ public class Rental {
     @Column(name = "user_id", nullable = false)
     private UUID userId;
 
-    @com.fasterxml.jackson.annotation.JsonIgnore
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", insertable = false, updatable = false)
     private Profile renter;
@@ -35,12 +37,12 @@ public class Rental {
     @Column(name = "owner_id", nullable = false)
     private UUID ownerId;
 
-    @com.fasterxml.jackson.annotation.JsonIgnore
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "owner_id", insertable = false, updatable = false)
     private Profile owner;
 
-    @com.fasterxml.jackson.annotation.JsonIgnore
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "vehicle_id", insertable = false, updatable = false)
     private Vehicle vehicle;
@@ -94,7 +96,7 @@ public class Rental {
     @Column(columnDefinition = "TEXT")
     private String notes;
 
-    @org.hibernate.annotations.Formula("(SELECT r.id FROM reviews r WHERE r.rental_id = id LIMIT 1)")
+    @Formula("(SELECT r.id FROM reviews r WHERE r.rental_id = id LIMIT 1)")
     private UUID reviewId;
 
     @Column(name = "created_at", updatable = false)

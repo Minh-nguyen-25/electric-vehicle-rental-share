@@ -20,6 +20,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -98,7 +99,7 @@ public class RefreshTokenService {
      */
     @Transactional
     public void revokeAllSessions(Profile profile) {
-        profile.setTokenVersion(java.util.Objects.requireNonNullElse(profile.getTokenVersion(), 0) + 1);
+        profile.setTokenVersion(Objects.requireNonNullElse(profile.getTokenVersion(), 0) + 1);
         revokeAll(profile.getId());
     }
 

@@ -1,9 +1,8 @@
 package evrent.dto;
 
-import jakarta.validation.constraints.*;
-
 import evrent.enums.ReportStatus;
 import evrent.enums.TripReportReason;
+import jakarta.validation.constraints.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;

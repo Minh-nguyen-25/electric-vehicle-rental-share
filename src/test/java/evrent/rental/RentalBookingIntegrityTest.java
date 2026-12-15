@@ -1,12 +1,11 @@
 package evrent.rental;
 
+import evrent.entity.Coupon;
 import evrent.entity.Profile;
 import evrent.entity.Rental;
-import evrent.entity.Vehicle;
-import evrent.enums.VehicleType;
-import evrent.entity.Coupon;
 import evrent.entity.TripBooking;
 import evrent.entity.TripPost;
+import evrent.entity.Vehicle;
 import evrent.enums.DiscountType;
 import evrent.enums.GenderPreference;
 import evrent.enums.RentalStatus;
@@ -15,26 +14,27 @@ import evrent.enums.TripPostStatus;
 import evrent.enums.TripPostType;
 import evrent.enums.TripVehicleType;
 import evrent.enums.VehicleStatus;
+import evrent.enums.VehicleType;
 import evrent.repository.CouponRepository;
+import evrent.repository.RentalRepository;
 import evrent.repository.TripBookingRepository;
 import evrent.repository.TripPostRepository;
 import evrent.repository.VehicleRepository;
 import evrent.service.RentalTimeoutService;
 import evrent.service.VehicleSlotReservationService;
-import java.sql.Timestamp;
-import java.util.UUID;
-import evrent.repository.RentalRepository;
-import evrent.support.ConcurrentTestRunner;
-import org.springframework.dao.DataIntegrityViolationException;
 import evrent.support.AbstractIntegrationTest;
+import evrent.support.ConcurrentTestRunner;
 import evrent.support.TestAuthHelper;
 import evrent.support.TestDataFactory;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 
+import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;

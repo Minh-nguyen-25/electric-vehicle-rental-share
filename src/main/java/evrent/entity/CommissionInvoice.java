@@ -1,8 +1,9 @@
 package evrent.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import evrent.enums.CommissionStatus;
 import jakarta.persistence.*;
 import lombok.*;
-import evrent.enums.CommissionStatus;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -26,7 +27,7 @@ public class CommissionInvoice {
     @Column(name = "owner_id", nullable = false)
     private UUID ownerId;
 
-    @com.fasterxml.jackson.annotation.JsonIgnore
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "owner_id", insertable = false, updatable = false)
     private Profile owner;

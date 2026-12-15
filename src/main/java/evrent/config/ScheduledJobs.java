@@ -3,6 +3,7 @@ package evrent.config;
 import evrent.security.RefreshTokenService;
 import evrent.service.MockTelemetryService;
 import evrent.service.RentalTimeoutService;
+import evrent.service.TheftAlertService;
 import evrent.util.CommissionScheduler;
 import evrent.util.LocationBatchSyncTask;
 import lombok.RequiredArgsConstructor;
@@ -25,7 +26,7 @@ public class ScheduledJobs {
     private final CommissionScheduler commissionScheduler;
     private final RefreshTokenService refreshTokenService;
     private final ObjectProvider<MockTelemetryService> mockTelemetry;
-    private final evrent.service.TheftAlertService theftAlertService;
+    private final TheftAlertService theftAlertService;
 
     @Scheduled(fixedDelayString = "${app.jobs.rental-timeout-ms:60000}")
     @SchedulerLock(name = "rental-payment-timeout", lockAtMostFor = "PT5M", lockAtLeastFor = "PT20S")

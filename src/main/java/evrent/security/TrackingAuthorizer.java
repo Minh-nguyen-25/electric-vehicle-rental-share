@@ -1,5 +1,6 @@
 package evrent.security;
 
+import evrent.entity.Profile;
 import evrent.entity.Vehicle;
 import evrent.exception.ResourceNotFoundException;
 import evrent.exception.UnauthorizedException;
@@ -74,7 +75,7 @@ public class TrackingAuthorizer {
 
     private boolean isAuthenticated() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        return auth != null && auth.getPrincipal() instanceof evrent.entity.Profile;
+        return auth != null && auth.getPrincipal() instanceof Profile;
     }
 
     static String sha256Hex(String value) {

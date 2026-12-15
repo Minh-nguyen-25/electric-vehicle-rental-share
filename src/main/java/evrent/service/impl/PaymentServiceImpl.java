@@ -1,12 +1,8 @@
 package evrent.service.impl;
 
+import evrent.domain.RentalStateMachine;
 import evrent.dto.BankTransferWebhookRequest;
 import evrent.dto.CreatePaymentRequest;
-import evrent.integration.VietQRClient;
-import lombok.RequiredArgsConstructor;
-import org.springframework.security.access.AccessDeniedException;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import evrent.entity.Payment;
 import evrent.entity.Profile;
 import evrent.entity.Rental;
@@ -16,18 +12,23 @@ import evrent.enums.PaymentStatus;
 import evrent.enums.PaymentType;
 import evrent.enums.RentalStatus;
 import evrent.enums.Role;
-import evrent.service.NotificationService;
 import evrent.enums.VehicleStatus;
-import evrent.domain.RentalStateMachine;
 import evrent.exception.BadRequestException;
 import evrent.exception.ConflictException;
 import evrent.exception.ResourceNotFoundException;
+import evrent.integration.VietQRClient;
 import evrent.repository.PaymentRepository;
 import evrent.repository.ProfileRepository;
 import evrent.repository.RentalRepository;
 import evrent.repository.VehicleRepository;
+import evrent.security.RentalAccessGuard;
 import evrent.security.SecurityUtils;
+import evrent.service.NotificationService;
 import evrent.service.PaymentService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -45,7 +46,7 @@ public class PaymentServiceImpl implements PaymentService {
     private final VehicleRepository vehicleRepository;
     private final ProfileRepository profileRepository;
     private final SecurityUtils securityUtils;
-    private final evrent.security.RentalAccessGuard rentalAccessGuard;
+    private final RentalAccessGuard rentalAccessGuard;
     private final VietQRClient vietQRClient;
     private final NotificationService notificationService;
 

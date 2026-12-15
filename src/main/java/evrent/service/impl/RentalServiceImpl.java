@@ -1,39 +1,40 @@
 package evrent.service.impl;
 
 import evrent.domain.CouponRules;
-
-import evrent.dto.ApproveRentalRequest;
 import evrent.domain.RentalPricing;
 import evrent.domain.RentalScheduling;
-import evrent.exception.ConflictException;
-import org.springframework.dao.DataIntegrityViolationException;
 import evrent.domain.RentalStateMachine;
-import evrent.exception.BadRequestException;
-import evrent.security.SecurityUtils;
-import lombok.RequiredArgsConstructor;
-import org.springframework.security.access.AccessDeniedException;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import evrent.dto.ApproveRentalRequest;
+import evrent.dto.CancelRentalRequest;
 import evrent.dto.CreateRentalRequest;
 import evrent.dto.UpdateRentalRequest;
-import evrent.dto.CancelRentalRequest;
 import evrent.entity.Coupon;
 import evrent.entity.Rental;
-import evrent.entity.RentalTracking;
 import evrent.entity.Vehicle;
-import evrent.enums.DiscountType;
 import evrent.enums.RentalStatus;
 import evrent.enums.VehicleStatus;
+import evrent.exception.BadRequestException;
+import evrent.exception.ConflictException;
 import evrent.exception.ResourceNotFoundException;
 import evrent.repository.CouponRepository;
 import evrent.repository.RentalRepository;
-import evrent.repository.RentalTrackingRepository;
 import evrent.repository.VehicleRepository;
+import evrent.security.RentalAccessGuard;
+import evrent.security.SecurityUtils;
+import evrent.service.CouponService;
+import evrent.service.NotificationService;
+import evrent.service.PaymentService;
+import evrent.service.RentalResourceReleaser;
 import evrent.service.RentalService;
+import evrent.service.VehicleSlotReservationService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Locale;
 import java.util.UUID;
 
 @Service
@@ -47,13 +48,13 @@ public class RentalServiceImpl implements RentalService {
     private final RentalRepository rentalRepository;
     private final VehicleRepository vehicleRepository;
     private final CouponRepository couponRepository;
-    private final evrent.service.CouponService couponService;
+    private final CouponService couponService;
     private final SecurityUtils securityUtils;
-    private final evrent.security.RentalAccessGuard rentalAccessGuard;
-    private final evrent.service.NotificationService notificationService;
-    private final evrent.service.VehicleSlotReservationService vehicleSlotReservationService;
-    private final evrent.service.PaymentService paymentService;
-    private final evrent.service.RentalResourceReleaser resourceReleaser;
+    private final RentalAccessGuard rentalAccessGuard;
+    private final NotificationService notificationService;
+    private final VehicleSlotReservationService vehicleSlotReservationService;
+    private final PaymentService paymentService;
+    private final RentalResourceReleaser resourceReleaser;
 
     @Override
     @Transactional(readOnly = true)
@@ -306,7 +307,7 @@ public class RentalServiceImpl implements RentalService {
         securityUtils.requireSelfOrAdmin(rental.getUserId());
         
         if (rental.getStatus() != RentalStatus.AWAITING_PAYMENT) {
-            throw new evrent.exception.ConflictException("Đơn đặt xe chưa ở trạng thái chờ thanh toán.");
+            throw new ConflictException("Đơn đặt xe chưa ở trạng thái chờ thanh toán.");
         }
         
         String message = String.format("Xe %s %s đã được đặt và thanh toán. Vui lòng kiểm tra và xác nhận.", 
@@ -332,7 +333,7 @@ public class RentalServiceImpl implements RentalService {
 
         // orderCode is accepted for backward compatibility and ignored.
         if (rental.getStatus() != RentalStatus.AWAITING_PAYMENT) {
-            throw new evrent.exception.ConflictException("Đơn thuê chưa ở trạng thái chờ thanh toán.");
+            throw new ConflictException("Đơn thuê chưa ở trạng thái chờ thanh toán.");
         }
 
         paymentService.confirmPayment(paymentService.getPaymentByRentalId(id).getId());

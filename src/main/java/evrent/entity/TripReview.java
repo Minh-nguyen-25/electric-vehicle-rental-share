@@ -1,5 +1,6 @@
 package evrent.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -32,7 +33,7 @@ public class TripReview {
     @Column(name = "reviewer_id", nullable = false)
     private UUID reviewerId;
 
-    @com.fasterxml.jackson.annotation.JsonIgnore
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "reviewer_id", insertable = false, updatable = false)
     private Profile reviewer;
@@ -40,7 +41,7 @@ public class TripReview {
     @Column(name = "reviewee_id", nullable = false)
     private UUID revieweeId;
 
-    @com.fasterxml.jackson.annotation.JsonIgnore
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "reviewee_id", insertable = false, updatable = false)
     private Profile reviewee;

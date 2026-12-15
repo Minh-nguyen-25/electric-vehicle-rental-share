@@ -1,16 +1,21 @@
 package evrent.service.impl;
 
+import evrent.domain.RentalPricing;
 import evrent.dto.*;
+import evrent.entity.CommissionInvoice;
 import evrent.entity.Profile;
 import evrent.entity.Report;
 import evrent.enums.ReportStatus;
-import evrent.enums.RentalStatus;
 import evrent.enums.Role;
+import evrent.exception.ResourceNotFoundException;
+import evrent.repository.CommissionInvoiceRepository;
 import evrent.repository.ProfileRepository;
 import evrent.repository.RentalRepository;
 import evrent.repository.ReportRepository;
 import evrent.repository.ReviewRepository;
+import evrent.security.RefreshTokenService;
 import evrent.service.AdminService;
+import evrent.service.AuditService;
 import evrent.service.NotificationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,17 +27,14 @@ import java.time.YearMonth;
 import java.util.*;
 import java.util.stream.Collectors;
 
-import evrent.repository.CommissionInvoiceRepository;
-import evrent.entity.CommissionInvoice;
-
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class AdminServiceImpl implements AdminService {
 
     private final ProfileRepository profileRepository;
-    private final evrent.service.AuditService auditService;
-    private final evrent.security.RefreshTokenService refreshTokenService;
+    private final AuditService auditService;
+    private final RefreshTokenService refreshTokenService;
     private final RentalRepository rentalRepository;
     private final ReviewRepository reviewRepository;
     private final ReportRepository reportRepository;
@@ -125,7 +127,7 @@ public class AdminServiceImpl implements AdminService {
     @Transactional
     public void banUser(UUID userId, String reason) {
         Profile profile = profileRepository.findById(userId)
-                .orElseThrow(() -> new evrent.exception.ResourceNotFoundException("Không tìm thấy người dùng"));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng"));
         profile.setBanned(true);
         profile.setBanReason(reason);
         profile.setBannedAt(LocalDateTime.now());
@@ -149,7 +151,7 @@ public class AdminServiceImpl implements AdminService {
     @Transactional
     public void unbanUser(UUID userId) {
         Profile profile = profileRepository.findById(userId)
-                .orElseThrow(() -> new evrent.exception.ResourceNotFoundException("Không tìm thấy người dùng"));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng"));
         profile.setBanned(false);
         profile.setBanReason(null);
         profile.setBannedAt(null);
@@ -179,7 +181,7 @@ public class AdminServiceImpl implements AdminService {
     @Transactional
     public void updateReportStatus(UUID reportId, ReportStatus status, String adminNotes) {
         Report report = reportRepository.findById(reportId)
-                .orElseThrow(() -> new evrent.exception.ResourceNotFoundException("Không tìm thấy báo cáo"));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy báo cáo"));
         ReportStatus previous = report.getStatus();
         report.setStatus(status);
         report.setAdminNotes(adminNotes);
@@ -238,7 +240,7 @@ public class AdminServiceImpl implements AdminService {
             
             Optional<CommissionInvoice> invoiceOpt = commissionInvoiceRepository.findByOwnerIdAndMonthAndYear(owner.getId(), month, year);
             String status = invoiceOpt.map(inv -> inv.getStatus().name()).orElse("CHƯA CHỐT");
-            Long commission = invoiceOpt.map(CommissionInvoice::getCommissionAmount).orElse(evrent.domain.RentalPricing.percentOf(revenue, 15.0));
+            Long commission = invoiceOpt.map(CommissionInvoice::getCommissionAmount).orElse(RentalPricing.percentOf(revenue, 15.0));
             
             return OwnerRevenueResponse.builder()
                     .ownerId(owner.getId())

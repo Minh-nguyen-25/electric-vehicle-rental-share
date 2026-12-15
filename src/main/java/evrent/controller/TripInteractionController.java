@@ -1,13 +1,13 @@
 package evrent.controller;
 
-import jakarta.validation.Valid;
-
+import evrent.dto.CreateTripCommentRequest;
 import evrent.dto.TripCommentDTO;
 import evrent.dto.TripReportDTO;
 import evrent.dto.TripReviewDTO;
 import evrent.service.TripCommentService;
 import evrent.service.TripReportService;
 import evrent.service.TripReviewService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -26,7 +26,7 @@ public class TripInteractionController {
 
     // --- Comments ---
     @PostMapping("/posts/{postId}/comments")
-    public ResponseEntity<TripCommentDTO> addComment(@PathVariable UUID postId, @Valid @RequestBody evrent.dto.CreateTripCommentRequest request) {
+    public ResponseEntity<TripCommentDTO> addComment(@PathVariable UUID postId, @Valid @RequestBody CreateTripCommentRequest request) {
         return ResponseEntity.ok(commentService.addComment(postId, request.content().strip()));
     }
 

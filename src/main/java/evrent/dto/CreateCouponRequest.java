@@ -1,9 +1,9 @@
 package evrent.dto;
 
+import evrent.enums.DiscountType;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
-import evrent.enums.DiscountType;
 
 import java.time.LocalDateTime;
 import java.util.UUID;

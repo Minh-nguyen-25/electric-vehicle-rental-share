@@ -1,10 +1,10 @@
 package evrent.entity;
 
-import jakarta.persistence.*;
-import lombok.*;
 import evrent.enums.PaymentMethod;
 import evrent.enums.PaymentStatus;
 import evrent.enums.PaymentType;
+import jakarta.persistence.*;
+import lombok.*;
 
 import java.time.LocalDateTime;
 import java.util.UUID;

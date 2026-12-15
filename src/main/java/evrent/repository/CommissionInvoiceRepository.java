@@ -1,9 +1,10 @@
 package evrent.repository;
 
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.stereotype.Repository;
 import evrent.entity.CommissionInvoice;
 import evrent.enums.CommissionStatus;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.Optional;
@@ -17,6 +18,6 @@ public interface CommissionInvoiceRepository extends JpaRepository<CommissionInv
     List<CommissionInvoice> findByStatus(CommissionStatus status);
     Optional<CommissionInvoice> findByOrderCode(Long orderCode);
 
-    @org.springframework.data.jpa.repository.Query(value = "select nextval('commission_order_code_seq')", nativeQuery = true)
+    @Query(value = "select nextval('commission_order_code_seq')", nativeQuery = true)
     long nextOrderCode();
 }

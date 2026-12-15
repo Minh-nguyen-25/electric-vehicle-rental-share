@@ -1,13 +1,17 @@
 package evrent.service.impl;
 
+import evrent.domain.RentalPricing;
 import evrent.dto.CommissionDetailResponse;
 import evrent.entity.CommissionInvoice;
 import evrent.entity.Profile;
 import evrent.enums.CommissionStatus;
 import evrent.enums.Role;
+import evrent.exception.ConflictException;
+import evrent.exception.ResourceNotFoundException;
 import evrent.repository.CommissionInvoiceRepository;
 import evrent.repository.ProfileRepository;
 import evrent.repository.RentalRepository;
+import evrent.service.AuditService;
 import evrent.service.CommissionService;
 import evrent.service.NotificationService;
 import lombok.RequiredArgsConstructor;
@@ -17,7 +21,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.time.YearMonth;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -30,7 +33,7 @@ public class CommissionServiceImpl implements CommissionService {
     private static final double COMMISSION_RATE = 0.15;
     private static final double COMMISSION_PERCENT = 15.0;
     private final CommissionInvoiceRepository commissionInvoiceRepository;
-    private final evrent.service.AuditService auditService;
+    private final AuditService auditService;
     private final ProfileRepository profileRepository;
     private final RentalRepository rentalRepository;
     private final NotificationService notificationService;
@@ -60,7 +63,7 @@ public class CommissionServiceImpl implements CommissionService {
                 continue;
             }
 
-            long commissionAmount = evrent.domain.RentalPricing.percentOf(revenue, COMMISSION_PERCENT);
+            long commissionAmount = RentalPricing.percentOf(revenue, COMMISSION_PERCENT);
 
             // Mã đơn hàng PayOS lấy từ sequence của DB: duy nhất, không phụ thuộc đồng hồ/ngẫu nhiên
             long orderCode = commissionInvoiceRepository.nextOrderCode();
@@ -115,7 +118,7 @@ public class CommissionServiceImpl implements CommissionService {
     public CommissionDetailResponse getOwnerCommissionDetail(UUID ownerId, int month, int year) {
         CommissionInvoice invoice = commissionInvoiceRepository
                 .findByOwnerIdAndMonthAndYear(ownerId, month, year)
-                .orElseThrow(() -> new evrent.exception.ResourceNotFoundException("Không tìm thấy hóa đơn hoa hồng"));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hóa đơn hoa hồng"));
         return toResponse(invoice);
     }
 
@@ -123,9 +126,9 @@ public class CommissionServiceImpl implements CommissionService {
     @Transactional
     public void markAsPaid(UUID invoiceId) {
         CommissionInvoice invoice = commissionInvoiceRepository.findById(invoiceId)
-                .orElseThrow(() -> new evrent.exception.ResourceNotFoundException("Không tìm thấy hóa đơn"));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hóa đơn"));
         if (invoice.getStatus() == CommissionStatus.PAID) {
-            throw new evrent.exception.ConflictException("Hóa đơn này đã được thanh toán.");
+            throw new ConflictException("Hóa đơn này đã được thanh toán.");
         }
         CommissionStatus previous = invoice.getStatus();
         invoice.setStatus(CommissionStatus.PAID);

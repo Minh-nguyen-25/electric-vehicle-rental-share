@@ -1,14 +1,18 @@
 package evrent.service.impl;
 
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import evrent.dto.UpdateProfileRequest;
 import evrent.entity.Profile;
+import evrent.exception.BadRequestException;
 import evrent.exception.ResourceNotFoundException;
 import evrent.repository.ProfileRepository;
+import evrent.security.RefreshTokenService;
 import evrent.security.SecurityUtils;
+import evrent.service.AuditService;
 import evrent.service.ProfileService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.UUID;
@@ -19,8 +23,8 @@ import java.util.UUID;
 public class ProfileServiceImpl implements ProfileService {
 
     private final ProfileRepository profileRepository;
-    private final evrent.service.AuditService auditService;
-    private final evrent.security.RefreshTokenService refreshTokenService;
+    private final AuditService auditService;
+    private final RefreshTokenService refreshTokenService;
     private final SecurityUtils securityUtils;
 
     @Override
@@ -50,10 +54,10 @@ public class ProfileServiceImpl implements ProfileService {
             if (adminEditingOther) {
                 auditService.record("PHONE_CHANGED_BY_ADMIN", "PROFILE", id, null);
             } else {
-                throw new evrent.exception.BadRequestException("Đổi số điện thoại cần xác nhận mã OTP qua chức năng đổi thông tin liên hệ.");
+                throw new BadRequestException("Đổi số điện thoại cần xác nhận mã OTP qua chức năng đổi thông tin liên hệ.");
             }
             if (profileRepository.existsByPhoneAndIdNot(request.getPhone(), id)) {
-                throw new evrent.exception.BadRequestException("Số điện thoại này đã được đăng ký. Vui lòng sử dụng SĐT khác.");
+                throw new BadRequestException("Số điện thoại này đã được đăng ký. Vui lòng sử dụng SĐT khác.");
             }
             profile.setPhone(request.getPhone());
         }
@@ -61,16 +65,16 @@ public class ProfileServiceImpl implements ProfileService {
             if (adminEditingOther) {
                 auditService.record("EMAIL_CHANGED_BY_ADMIN", "PROFILE", id, null);
             } else {
-                throw new evrent.exception.BadRequestException("Đổi email cần xác nhận mã OTP gửi tới email mới.");
+                throw new BadRequestException("Đổi email cần xác nhận mã OTP gửi tới email mới.");
             }
             if (profileRepository.existsByEmailAndIdNot(request.getEmail(), id)) {
-                throw new evrent.exception.BadRequestException("Email này đã được đăng ký. Vui lòng sử dụng email khác.");
+                throw new BadRequestException("Email này đã được đăng ký. Vui lòng sử dụng email khác.");
             }
             profile.setEmail(request.getEmail());
         }
         if (request.getRole() != null && !request.getRole().equals(profile.getRole())) {
             if (!securityUtils.isAdmin()) {
-                throw new org.springframework.security.access.AccessDeniedException("Chỉ quản trị viên mới có quyền thay đổi vai trò tài khoản.");
+                throw new AccessDeniedException("Chỉ quản trị viên mới có quyền thay đổi vai trò tài khoản.");
             }
             auditService.record("ROLE_CHANGED", "PROFILE", id, profile.getRole() + " -> " + request.getRole());
             profile.setRole(request.getRole());
@@ -87,7 +91,7 @@ public class ProfileServiceImpl implements ProfileService {
         if (request.getCompanyName() != null) profile.setCompanyName(request.getCompanyName());
         if (request.getIsVerified() != null && !request.getIsVerified().equals(profile.getIsVerified())) {
             if (!securityUtils.isAdmin()) {
-                throw new org.springframework.security.access.AccessDeniedException("Chỉ quản trị viên mới có quyền thay đổi trạng thái xác minh.");
+                throw new AccessDeniedException("Chỉ quản trị viên mới có quyền thay đổi trạng thái xác minh.");
             }
             auditService.record("VERIFICATION_CHANGED", "PROFILE", id, "isVerified=" + request.getIsVerified());
             profile.setIsVerified(request.getIsVerified());

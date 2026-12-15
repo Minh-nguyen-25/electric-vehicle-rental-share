@@ -4,6 +4,7 @@ import evrent.annotation.RateLimit;
 import evrent.entity.Profile;
 import evrent.enums.RateLimitType;
 import evrent.exception.TooManyRequestsException;
+import evrent.observability.AppMetrics;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -11,6 +12,7 @@ import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.reflect.MethodSignature;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -68,10 +70,10 @@ public class RateLimitAspect {
     private static final DefaultRedisScript<List> SCRIPT = new DefaultRedisScript<>(SLIDING_WINDOW_LUA, List.class);
 
     private final StringRedisTemplate redisTemplate;
-    private final evrent.observability.AppMetrics metrics;
+    private final AppMetrics metrics;
 
     /** Switch for test contexts that are not about rate limiting; always on in real deployments. */
-    @org.springframework.beans.factory.annotation.Value("${app.rate-limit.enabled:true}")
+    @Value("${app.rate-limit.enabled:true}")
     private boolean enabled = true;
 
     @Around("@annotation(evrent.annotation.RateLimit) || @annotation(evrent.annotation.RateLimits)")

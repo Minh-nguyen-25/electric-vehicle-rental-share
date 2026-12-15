@@ -9,6 +9,8 @@ import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBr
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
 
+import java.util.Arrays;
+
 @Configuration
 @EnableWebSocketMessageBroker
 @RequiredArgsConstructor
@@ -46,7 +48,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     }
 
     private String[] origins() {
-        return java.util.Arrays.stream(allowedOrigins.split(","))
+        return Arrays.stream(allowedOrigins.split(","))
                 .map(String::trim)
                 .filter(o -> !o.isBlank() && !"*".equals(o))
                 .toArray(String[]::new);

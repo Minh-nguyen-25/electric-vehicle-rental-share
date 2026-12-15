@@ -1,6 +1,6 @@
 package evrent.dto;
 
-import evrent.entity.Profile;
+import evrent.dto.response.ProfileResponse;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -18,7 +18,7 @@ public class AuthResponse {
     private Long expiresIn;
     /** Rotating refresh token; exchange at POST /auth/refresh. */
     private String refreshToken;
-    private evrent.dto.response.ProfileResponse profile;
+    private ProfileResponse profile;
     private Boolean requireLinkingVerification;
     private Boolean requireEmailInput;
     private String pendingEmail;

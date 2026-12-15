@@ -1,21 +1,27 @@
 package evrent.service.impl;
 
+import evrent.dto.CreateReviewRequest;
+import evrent.dto.OwnerReviewStatsResponse;
+import evrent.dto.ReviewResponse;
+import evrent.entity.Profile;
 import evrent.entity.Rental;
+import evrent.entity.Review;
 import evrent.exception.BadRequestException;
 import evrent.exception.ResourceNotFoundException;
+import evrent.repository.ProfileRepository;
 import evrent.repository.RentalRepository;
+import evrent.repository.ReviewRepository;
 import evrent.security.SecurityUtils;
+import evrent.service.ReviewService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import evrent.dto.CreateReviewRequest;
-import evrent.entity.Review;
-import evrent.repository.ReviewRepository;
-import evrent.service.ReviewService;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -25,7 +31,7 @@ public class ReviewServiceImpl implements ReviewService {
     private final ReviewRepository reviewRepository;
     private final RentalRepository rentalRepository;
     private final SecurityUtils securityUtils;
-    private final evrent.repository.ProfileRepository profileRepository;
+    private final ProfileRepository profileRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -60,7 +66,7 @@ public class ReviewServiceImpl implements ReviewService {
                 .ownerId(rental.getOwnerId())
                 .rating(request.getRating())
                 .comment(request.getComment())
-                .images(request.getImages() != null ? request.getImages() : new java.util.ArrayList<>())
+                .images(request.getImages() != null ? request.getImages() : new ArrayList<>())
                 .build();
 
         return reviewRepository.save(review);
@@ -68,11 +74,11 @@ public class ReviewServiceImpl implements ReviewService {
 
     @Override
     @Transactional(readOnly = true)
-    public java.util.List<evrent.dto.ReviewResponse> getReviewsByOwnerId(UUID ownerId) {
+    public List<ReviewResponse> getReviewsByOwnerId(UUID ownerId) {
         List<Review> reviews = reviewRepository.findByOwnerIdOrderByCreatedAtDesc(ownerId);
         return reviews.stream().map(review -> {
-            evrent.entity.Profile reviewer = profileRepository.findById(review.getUserId()).orElse(null);
-            return evrent.dto.ReviewResponse.builder()
+            Profile reviewer = profileRepository.findById(review.getUserId()).orElse(null);
+            return ReviewResponse.builder()
                     .id(review.getId())
                     .rentalId(review.getRentalId())
                     .vehicleId(review.getVehicleId())
@@ -84,16 +90,16 @@ public class ReviewServiceImpl implements ReviewService {
                     .images(review.getImages())
                     .createdAt(review.getCreatedAt())
                     .build();
-        }).collect(java.util.stream.Collectors.toList());
+        }).collect(Collectors.toList());
     }
 
     @Override
     @Transactional(readOnly = true)
-    public evrent.dto.OwnerReviewStatsResponse getOwnerReviewStats(UUID ownerId) {
+    public OwnerReviewStatsResponse getOwnerReviewStats(UUID ownerId) {
         Double avg = reviewRepository.getAverageRatingByOwnerId(ownerId);
         Long count = (long) reviewRepository.findByOwnerIdOrderByCreatedAtDesc(ownerId).size();
         
-        return evrent.dto.OwnerReviewStatsResponse.builder()
+        return OwnerReviewStatsResponse.builder()
                 .averageRating(avg != null ? Math.round(avg * 10.0) / 10.0 : 0.0)
                 .totalReviews(count)
                 .build();

@@ -1,5 +1,6 @@
 package evrent.dto;
 
+import evrent.enums.Role;
 import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
 
@@ -14,5 +15,5 @@ public class OAuthLoginRequest {
     private String email;
     private String fullName;
     private String avatarUrl;
-    private evrent.enums.Role role;
+    private Role role;
 }

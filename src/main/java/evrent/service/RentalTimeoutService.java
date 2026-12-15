@@ -1,7 +1,7 @@
 package evrent.service;
 
-import evrent.entity.Rental;
 import evrent.domain.RentalStateMachine;
+import evrent.entity.Rental;
 import evrent.enums.RentalStatus;
 import evrent.repository.RentalRepository;
 import lombok.RequiredArgsConstructor;

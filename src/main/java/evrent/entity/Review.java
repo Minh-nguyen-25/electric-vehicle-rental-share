@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 @Entity
@@ -41,7 +42,7 @@ public class Review {
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "review_images", joinColumns = @JoinColumn(name = "review_id"))
     @Column(name = "image_url")
-    private java.util.List<String> images;
+    private List<String> images;
 
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

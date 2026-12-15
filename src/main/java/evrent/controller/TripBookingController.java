@@ -1,10 +1,9 @@
 package evrent.controller;
 
-import jakarta.validation.Valid;
-
 import evrent.dto.TripBookingRequestDTO;
 import evrent.dto.TripBookingResponseDTO;
 import evrent.service.TripBookingService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;

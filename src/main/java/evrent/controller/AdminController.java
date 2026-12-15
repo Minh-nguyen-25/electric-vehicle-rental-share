@@ -1,15 +1,15 @@
 package evrent.controller;
 
-import jakarta.validation.Valid;
-
-import evrent.dto.response.ReportResponse;
-
 import evrent.dto.*;
-import evrent.entity.Report;
+import evrent.dto.response.ReportResponse;
+import evrent.entity.AuditLog;
 import evrent.enums.ReportStatus;
+import evrent.repository.AuditLogRepository;
 import evrent.service.AdminService;
 import evrent.service.CommissionService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -23,7 +23,7 @@ import java.util.UUID;
 public class AdminController {
 
     private final AdminService adminService;
-    private final evrent.repository.AuditLogRepository auditLogRepository;
+    private final AuditLogRepository auditLogRepository;
     private final CommissionService commissionService;
 
     // ─── DASHBOARD ────────────────────────────────────────────
@@ -128,14 +128,14 @@ public class AdminController {
     // ─── AUDIT ─────────────────────────────────────────────────
 
     @GetMapping("/audit-logs")
-    public ResponseEntity<ApiResponse<List<evrent.entity.AuditLog>>> getAuditLogs(
+    public ResponseEntity<ApiResponse<List<AuditLog>>> getAuditLogs(
             @RequestParam(required = false) String targetType,
             @RequestParam(required = false) String targetId,
             @RequestParam(defaultValue = "100") int limit) {
-        List<evrent.entity.AuditLog> logs = targetType != null && targetId != null
+        List<AuditLog> logs = targetType != null && targetId != null
                 ? auditLogRepository.findByTargetTypeAndTargetIdOrderByCreatedAtDesc(targetType, targetId)
                 : auditLogRepository.findByOrderByCreatedAtDesc(
-                        org.springframework.data.domain.PageRequest.of(0, Math.min(Math.max(limit, 1), 500)));
+                        PageRequest.of(0, Math.min(Math.max(limit, 1), 500)));
         return ResponseEntity.ok(ApiResponse.success(logs));
     }
 }

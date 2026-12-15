@@ -23,7 +23,9 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.security.SecureRandom;
 import java.time.LocalDateTime;
+import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -39,7 +41,7 @@ public class TripLocationServiceImpl implements TripLocationService {
     private final ProfileRepository profileRepository;
     private final SecurityUtils securityUtils;
 
-    private static final java.security.SecureRandom SHARE_TOKEN_RANDOM = new java.security.SecureRandom();
+    private static final SecureRandom SHARE_TOKEN_RANDOM = new SecureRandom();
 
     @Value("${app.frontend-url:http://localhost:3000}")
     private String frontendUrl;
@@ -135,7 +137,7 @@ public class TripLocationServiceImpl implements TripLocationService {
     private static String newShareToken() {
         byte[] bytes = new byte[32];
         SHARE_TOKEN_RANDOM.nextBytes(bytes);
-        return java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
     private TripLocationShareDTO mapToDTO(TripLocationShare share) {

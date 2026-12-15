@@ -1,9 +1,9 @@
 package evrent.entity;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import evrent.enums.Role;
 import jakarta.persistence.*;
 import lombok.*;
-import evrent.enums.Role;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;

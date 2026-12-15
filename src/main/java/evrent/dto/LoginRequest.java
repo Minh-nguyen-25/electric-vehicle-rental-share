@@ -1,10 +1,11 @@
 package evrent.dto;
 
+import evrent.security.RateLimitAspect;
 import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
 
 @Data
-public class LoginRequest implements evrent.security.RateLimitAspect.LoginIdentifier {
+public class LoginRequest implements RateLimitAspect.LoginIdentifier {
     @NotBlank
     private String username;
 

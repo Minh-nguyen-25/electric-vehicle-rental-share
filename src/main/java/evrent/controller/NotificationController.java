@@ -1,15 +1,16 @@
 package evrent.controller;
 
+import evrent.dto.ApiResponse;
 import evrent.entity.Notification;
-import evrent.service.NotificationService;
 import evrent.security.SecurityUtils;
+import evrent.service.NotificationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import java.util.List;
 import java.util.UUID;
-import evrent.dto.ApiResponse;
 
 @RestController
 @RequestMapping("/notifications")
@@ -21,8 +22,8 @@ public class NotificationController {
 
     @GetMapping
     public ResponseEntity<ApiResponse<List<Notification>>> getUserNotifications(
-            @org.springframework.web.bind.annotation.RequestParam(defaultValue = "0") int page,
-            @org.springframework.web.bind.annotation.RequestParam(defaultValue = "50") int size) {
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "50") int size) {
         UUID userId = securityUtils.currentProfileId();
         List<Notification> notifications = notificationService.getUserNotifications(userId, page, size);
         return ResponseEntity.ok(ApiResponse.success(notifications));

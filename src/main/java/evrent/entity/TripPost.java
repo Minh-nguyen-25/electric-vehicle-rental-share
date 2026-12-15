@@ -1,11 +1,12 @@
 package evrent.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import evrent.enums.GenderPreference;
+import evrent.enums.TripPostStatus;
+import evrent.enums.TripPostType;
+import evrent.enums.TripVehicleType;
 import jakarta.persistence.*;
 import lombok.*;
-import evrent.enums.TripPostType;
-import evrent.enums.TripPostStatus;
-import evrent.enums.TripVehicleType;
-import evrent.enums.GenderPreference;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -27,7 +28,7 @@ public class TripPost {
     @Column(name = "author_id", nullable = false)
     private UUID authorId;
 
-    @com.fasterxml.jackson.annotation.JsonIgnore
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "author_id", insertable = false, updatable = false)
     private Profile author;

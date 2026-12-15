@@ -1,8 +1,9 @@
 package evrent.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import evrent.enums.TripMessageType;
 import jakarta.persistence.*;
 import lombok.*;
-import evrent.enums.TripMessageType;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -31,7 +32,7 @@ public class TripMessage {
     @Column(name = "sender_id", nullable = false)
     private UUID senderId;
 
-    @com.fasterxml.jackson.annotation.JsonIgnore
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "sender_id", insertable = false, updatable = false)
     private Profile sender;

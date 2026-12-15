@@ -5,19 +5,21 @@ import evrent.dto.TripMessageDTO;
 import evrent.entity.Profile;
 import evrent.entity.TripConversation;
 import evrent.entity.TripMessage;
+import evrent.entity.TripPost;
+import evrent.exception.BadRequestException;
+import evrent.exception.ResourceNotFoundException;
 import evrent.repository.ProfileRepository;
 import evrent.repository.TripConversationRepository;
 import evrent.repository.TripMessageRepository;
-import evrent.exception.BadRequestException;
-import evrent.exception.ResourceNotFoundException;
+import evrent.repository.TripPostRepository;
+import evrent.security.ChatAccessGuard;
 import evrent.security.SecurityUtils;
-import org.springframework.security.access.AccessDeniedException;
 import evrent.service.TripConversationService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -29,9 +31,9 @@ public class TripConversationServiceImpl implements TripConversationService {
     private final TripConversationRepository conversationRepository;
     private final TripMessageRepository messageRepository;
     private final ProfileRepository profileRepository;
-    private final evrent.repository.TripPostRepository postRepository;
+    private final TripPostRepository postRepository;
     private final SecurityUtils securityUtils;
-    private final evrent.security.ChatAccessGuard chatAccessGuard;
+    private final ChatAccessGuard chatAccessGuard;
 
     @Override
     @Transactional
@@ -43,7 +45,7 @@ public class TripConversationServiceImpl implements TripConversationService {
         if (me.equals(otherUserId)) {
             throw new BadRequestException("Không thể tự nhắn tin với chính mình.");
         }
-        evrent.entity.TripPost post = postRepository.findById(postId)
+        TripPost post = postRepository.findById(postId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy bài đăng."));
         if (!profileRepository.existsById(otherUserId)) {
             throw new ResourceNotFoundException("Không tìm thấy người dùng.");
@@ -107,7 +109,7 @@ public class TripConversationServiceImpl implements TripConversationService {
         long unreadCount = messageRepository.countUnread(conversation.getId(), currentUserId);
         
         // Fetch post author to determine if current user is driver
-        evrent.entity.TripPost post = postRepository.findById(conversation.getPostId()).orElse(null);
+        TripPost post = postRepository.findById(conversation.getPostId()).orElse(null);
 
         return TripConversationDTO.builder()
                 .id(conversation.getId())

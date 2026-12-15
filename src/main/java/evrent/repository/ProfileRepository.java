@@ -1,9 +1,11 @@
 package evrent.repository;
 
+import evrent.entity.Profile;
+import evrent.enums.Role;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
-import evrent.entity.Profile;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -18,8 +20,8 @@ public interface ProfileRepository extends JpaRepository<Profile, UUID> {
     boolean existsByPhoneAndIdNot(String phone, UUID id);
     boolean existsByEmailAndIdNot(String email, UUID id);
     
-    List<Profile> findByRole(evrent.enums.Role role);
-    long countByRole(evrent.enums.Role role);
-    long countByRoleAndCreatedAtBetween(evrent.enums.Role role, java.time.LocalDateTime from, java.time.LocalDateTime to);
+    List<Profile> findByRole(Role role);
+    long countByRole(Role role);
+    long countByRoleAndCreatedAtBetween(Role role, LocalDateTime from, LocalDateTime to);
     List<Profile> findByBannedTrue();
 }

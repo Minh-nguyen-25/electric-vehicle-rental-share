@@ -1,10 +1,10 @@
 package evrent.dto;
 
-import jakarta.validation.constraints.*;
-
 import evrent.enums.GenderPreference;
 import evrent.enums.TripPostType;
 import evrent.enums.TripVehicleType;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -37,7 +37,7 @@ public class TripPostRequest {
     @NotNull @DecimalMin("-180") @DecimalMax("180")
     private Double destinationLng;
     @Size(max = 10)
-    private List<@jakarta.validation.Valid WaypointDTO> waypoints;
+    private List<@Valid WaypointDTO> waypoints;
     @NotNull @Future
     private LocalDateTime departureTime;
     private TripVehicleType vehicleType;

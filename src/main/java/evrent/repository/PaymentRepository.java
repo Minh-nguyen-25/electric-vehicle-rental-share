@@ -1,12 +1,13 @@
 package evrent.repository;
 
+import evrent.entity.Payment;
+import evrent.enums.PaymentStatus;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
-import evrent.entity.Payment;
 
 import java.util.List;
 import java.util.Optional;
@@ -20,7 +21,7 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
     /** The primary payment: the oldest row that is not a refund record, else the oldest row. */
     default Optional<Payment> findByRentalId(UUID rentalId) {
         List<Payment> rows = findAllByRentalIdOrderByCreatedAtAsc(rentalId);
-        return rows.stream().filter(p -> p.getStatus() != evrent.enums.PaymentStatus.REFUND_REQUIRED)
+        return rows.stream().filter(p -> p.getStatus() != PaymentStatus.REFUND_REQUIRED)
                 .findFirst().or(() -> rows.stream().findFirst());
     }
 

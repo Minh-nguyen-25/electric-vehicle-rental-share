@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
+import java.util.List;
 import java.util.UUID;
 
 @Data
@@ -24,5 +25,5 @@ public class CreateReviewRequest {
     private Integer rating;
 
     private String comment;
-    private java.util.List<String> images;
+    private List<String> images;
 }

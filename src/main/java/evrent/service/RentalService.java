@@ -1,13 +1,14 @@
 package evrent.service;
 
-import evrent.dto.CreateRentalRequest;
 import evrent.dto.ApproveRentalRequest;
-import evrent.dto.UpdateRentalRequest;
 import evrent.dto.CancelRentalRequest;
+import evrent.dto.CreateRentalRequest;
+import evrent.dto.UpdateRentalRequest;
 import evrent.entity.Payment;
 import evrent.entity.Rental;
 import evrent.enums.RentalStatus;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -30,5 +31,5 @@ public interface RentalService {
     List<BookedSlot> getBookedSlots(UUID vehicleId);
 
     record RentalBookingResult(Rental rental, Payment payment) {}
-    record BookedSlot(java.time.LocalDateTime start, java.time.LocalDateTime end) {}
+    record BookedSlot(LocalDateTime start, LocalDateTime end) {}
 }

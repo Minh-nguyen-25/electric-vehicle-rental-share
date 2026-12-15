@@ -1,8 +1,8 @@
 package evrent.entity;
 
+import evrent.enums.DiscountType;
 import jakarta.persistence.*;
 import lombok.*;
-import evrent.enums.DiscountType;
 
 import java.time.LocalDateTime;
 import java.util.UUID;

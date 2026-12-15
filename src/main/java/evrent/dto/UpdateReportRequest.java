@@ -1,8 +1,7 @@
 package evrent.dto;
 
-import jakarta.validation.constraints.*;
-
 import evrent.enums.ReportStatus;
+import jakarta.validation.constraints.*;
 import lombok.*;
 
 @Getter

@@ -1,6 +1,8 @@
 package evrent.service;
 
 import evrent.dto.CreateReviewRequest;
+import evrent.dto.OwnerReviewStatsResponse;
+import evrent.dto.ReviewResponse;
 import evrent.entity.Review;
 
 import java.util.List;
@@ -10,6 +12,6 @@ public interface ReviewService {
     List<Review> getReviewsByVehicleId(UUID vehicleId);
     Review createReview(CreateReviewRequest request);
     
-    java.util.List<evrent.dto.ReviewResponse> getReviewsByOwnerId(UUID ownerId);
-    evrent.dto.OwnerReviewStatsResponse getOwnerReviewStats(UUID ownerId);
+    List<ReviewResponse> getReviewsByOwnerId(UUID ownerId);
+    OwnerReviewStatsResponse getOwnerReviewStats(UUID ownerId);
 }

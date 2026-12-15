@@ -1,14 +1,14 @@
 package evrent.repository;
 
+import evrent.entity.TripPost;
+import evrent.enums.GenderPreference;
+import evrent.enums.TripPostStatus;
+import evrent.enums.TripPostType;
+import evrent.enums.TripVehicleType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
-import evrent.entity.TripPost;
-import evrent.enums.TripPostStatus;
-import evrent.enums.TripPostType;
-import evrent.enums.TripVehicleType;
-import evrent.enums.GenderPreference;
 
 import java.time.LocalDateTime;
 import java.util.List;

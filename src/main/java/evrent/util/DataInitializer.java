@@ -1,19 +1,18 @@
 package evrent.util;
 
+import evrent.entity.Coupon;
+import evrent.enums.DiscountType;
+import evrent.repository.CouponRepository;
+import evrent.repository.VehicleRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
-import evrent.entity.Coupon;
-import evrent.entity.Vehicle;
-import evrent.enums.DiscountType;
-import evrent.enums.VehicleStatus;
-import evrent.enums.VehicleType;
-import evrent.repository.CouponRepository;
-import evrent.repository.VehicleRepository;
 
+import java.sql.Date;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -26,7 +25,7 @@ public class DataInitializer implements CommandLineRunner {
     private final JdbcTemplate jdbcTemplate;
     private final VehicleRepository vehicleRepository;
     private final CouponRepository couponRepository;
-    private final org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
+    private final PasswordEncoder passwordEncoder;
 
     public static final UUID SAMPLE_USER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
     public static final UUID SAMPLE_OWNER_ID = UUID.fromString("00000000-0000-0000-0000-000000000002");
@@ -60,11 +59,11 @@ public class DataInitializer implements CommandLineRunner {
                 true,
                 "LOCAL",
                 "001202008888",
-                java.sql.Date.valueOf("2021-05-10"),
+                Date.valueOf("2021-05-10"),
                 "Cục Cảnh Sát QLHC về TTXH",
                 "8899776655",
                 "B2",
-                java.sql.Date.valueOf("2022-08-15"),
+                Date.valueOf("2022-08-15"),
                 null,
                 null
         );

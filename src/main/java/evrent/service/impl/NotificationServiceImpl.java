@@ -4,6 +4,7 @@ import evrent.entity.Notification;
 import evrent.repository.NotificationRepository;
 import evrent.service.NotificationService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,7 +21,7 @@ public class NotificationServiceImpl implements NotificationService {
     @Transactional(readOnly = true)
     public List<Notification> getUserNotifications(UUID userId, int page, int size) {
         return notificationRepository.findByUserIdOrderByCreatedAtDesc(userId,
-                org.springframework.data.domain.PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100)));
+                PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100)));
     }
 
     @Override
