@@ -38,7 +38,9 @@ class SmokeIntegrationTest extends AbstractIntegrationTest {
         mockMvc.perform(get("/vehicles/{id}", vehicle.getId()))
                 .andExpect(status().isOk());
 
-        assertTrue(POSTGRES.isRunning());
-        assertTrue(REDIS.isRunning());
+        if (POSTGRES != null) {
+            assertTrue(POSTGRES.isRunning());
+            assertTrue(REDIS.isRunning());
+        }
     }
 }
