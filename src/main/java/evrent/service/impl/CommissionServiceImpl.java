@@ -62,10 +62,8 @@ public class CommissionServiceImpl implements CommissionService {
 
             long commissionAmount = evrent.domain.RentalPricing.percentOf(revenue, COMMISSION_PERCENT);
 
-            // Sinh mã đơn hàng (orderCode) là số dương cho PayOS
-            String timePrefix = new java.text.SimpleDateFormat("yyMMddHHmmss").format(new java.util.Date());
-            int randomSuffix = new java.util.Random().nextInt(1000);
-            Long orderCode = Long.parseLong(timePrefix + String.format("%03d", randomSuffix));
+            // Mã đơn hàng PayOS lấy từ sequence của DB: duy nhất, không phụ thuộc đồng hồ/ngẫu nhiên
+            long orderCode = commissionInvoiceRepository.nextOrderCode();
 
             // Tạo hóa đơn
             CommissionInvoice invoice = CommissionInvoice.builder()

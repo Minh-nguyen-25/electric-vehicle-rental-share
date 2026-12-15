@@ -25,6 +25,9 @@ import java.util.UUID;
 public class CommissionController {
 
     private final CommissionInvoiceRepository invoiceRepository;
+
+    @org.springframework.beans.factory.annotation.Value("${app.frontend-url:http://localhost:5173}")
+    private String frontendUrl;
     private final ProfileRepository profileRepository;
     private final SecurityUtils securityUtils;
     private final PayOSService payOSService;
@@ -45,22 +48,16 @@ public class CommissionController {
 
         if (invoice.getStatus() != evrent.enums.CommissionStatus.PAID) {
             try {
-                String cancelUrl = "http://localhost:5173"; // Redirect after cancel
-                String returnUrl = "http://localhost:5173"; // Redirect after success
+                String cancelUrl = frontendUrl; // Redirect after cancel
+                String returnUrl = frontendUrl; // Redirect after success
                 String desc = String.format("Thanh toan phi T%d %d", invoice.getMonth(), invoice.getYear());
                 Long orderCode = invoice.getOrderCode();
                 
-                // Fallback for old invoices without orderCode
-                if (orderCode == null) {
-                    orderCode = Long.parseLong(new java.text.SimpleDateFormat("yyMMddHHmmss").format(new java.util.Date()) + String.format("%03d", new java.util.Random().nextInt(1000)));
-                    invoice.setOrderCode(orderCode);
-                    invoiceRepository.save(invoice);
-                }
 
                 // Fetch from PayOS if we don't have it saved yet
                 if (invoice.getPayosCheckoutUrl() == null || invoice.getPayosQrCode() == null) {
                     // Generate a new order code just in case the previous one failed mid-way or is already registered on PayOS
-                    orderCode = Long.parseLong(new java.text.SimpleDateFormat("yyMMddHHmmss").format(new java.util.Date()) + String.format("%03d", new java.util.Random().nextInt(1000)));
+                    orderCode = invoiceRepository.nextOrderCode();
                     invoice.setOrderCode(orderCode);
                     invoiceRepository.save(invoice);
                     

@@ -16,4 +16,7 @@ public interface CommissionInvoiceRepository extends JpaRepository<CommissionInv
     Optional<CommissionInvoice> findByOwnerIdAndMonthAndYear(UUID ownerId, int month, int year);
     List<CommissionInvoice> findByStatus(CommissionStatus status);
     Optional<CommissionInvoice> findByOrderCode(Long orderCode);
+
+    @org.springframework.data.jpa.repository.Query(value = "select nextval('commission_order_code_seq')", nativeQuery = true)
+    long nextOrderCode();
 }
