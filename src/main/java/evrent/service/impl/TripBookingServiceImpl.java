@@ -38,6 +38,7 @@ public class TripBookingServiceImpl implements TripBookingService {
     private final SecurityUtils securityUtils;
     private final TripMessageService messageService;
     private final NotificationService notificationService;
+    private final evrent.security.ChatAccessGuard chatAccessGuard;
 
     @Override
     @Transactional
@@ -75,6 +76,7 @@ public class TripBookingServiceImpl implements TripBookingService {
 
         // Gửi tin nhắn tự động vào Chat (System message - BOOKING_REQUEST)
         if (request.getConversationId() != null) {
+            requireConversationOfPost(request.getConversationId(), post.getId());
             String msgContent = String.format("Đã gửi yêu cầu đặt %d ghế. Giá: %s. Đón: %s. Trả: %s",
                     request.getSeatsBooked(),
                     request.getAgreedPrice() != null ? request.getAgreedPrice() + "đ" : "Thỏa thuận",
@@ -132,6 +134,7 @@ public class TripBookingServiceImpl implements TripBookingService {
 
         // Gửi tin nhắn vào chat
         if (conversationId != null) {
+            requireConversationOfPost(conversationId, post.getId());
             messageService.sendMessage(TripMessageDTO.builder()
                     .conversationId(conversationId)
                     .messageType(TripMessageType.BOOKING_ACCEPTED)
@@ -172,6 +175,7 @@ public class TripBookingServiceImpl implements TripBookingService {
 
         // Gửi tin nhắn vào chat
         if (conversationId != null) {
+            requireConversationOfPost(conversationId, post.getId());
             messageService.sendMessage(TripMessageDTO.builder()
                     .conversationId(conversationId)
                     .messageType(TripMessageType.BOOKING_REJECTED)
@@ -242,9 +246,22 @@ public class TripBookingServiceImpl implements TripBookingService {
 
     @Override
     public List<TripBookingResponseDTO> getPostBookings(UUID postId) {
+        TripPost post = postRepository.findById(postId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chuyến đi"));
+        if (!securityUtils.isAdmin() && !post.getAuthorId().equals(securityUtils.currentProfileId())) {
+            throw new org.springframework.security.access.AccessDeniedException("Chỉ chủ bài đăng mới xem được danh sách đặt chỗ.");
+        }
         return bookingRepository.findByPostId(postId).stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
+    }
+
+    /** Tin nhắn hệ thống chỉ được gửi vào cuộc trò chuyện của chính bài đăng đó, mà người gọi tham gia. */
+    private void requireConversationOfPost(UUID conversationId, UUID postId) {
+        evrent.entity.TripConversation conv = chatAccessGuard.requireParticipant(conversationId);
+        if (!postId.equals(conv.getPostId())) {
+            throw new BadRequestException("Cuộc trò chuyện không thuộc bài đăng này.");
+        }
     }
 
     private TripBookingResponseDTO mapToResponse(TripBooking booking) {

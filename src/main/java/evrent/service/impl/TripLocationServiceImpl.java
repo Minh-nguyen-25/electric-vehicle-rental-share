@@ -19,6 +19,7 @@ import evrent.security.SecurityUtils;
 import evrent.service.TripLocationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,6 +38,8 @@ public class TripLocationServiceImpl implements TripLocationService {
     private final TripPostRepository postRepository;
     private final ProfileRepository profileRepository;
     private final SecurityUtils securityUtils;
+
+    private static final java.security.SecureRandom SHARE_TOKEN_RANDOM = new java.security.SecureRandom();
 
     @Value("${app.frontend-url:http://localhost:3000}")
     private String frontendUrl;
@@ -60,7 +63,7 @@ public class TripLocationServiceImpl implements TripLocationService {
 
         TripLocationShare share = shareRepository.findByBookingId(bookingId).orElse(null);
         if (share == null) {
-            String token = UUID.randomUUID().toString().replace("-", "").substring(0, 16);
+            String token = newShareToken();
             share = TripLocationShare.builder()
                     .bookingId(bookingId)
                     .shareToken(token)
@@ -80,6 +83,20 @@ public class TripLocationServiceImpl implements TripLocationService {
     @Transactional
     public void logLocation(UUID bookingId, Double latitude, Double longitude) {
         UUID userId = securityUtils.currentProfileId();
+        if (latitude == null || longitude == null
+                || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+            throw new BadRequestException("Tọa độ không hợp lệ.");
+        }
+        TripBooking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new ResourceNotFoundException("Booking không tồn tại"));
+        TripPost post = postRepository.findById(booking.getPostId())
+                .orElseThrow(() -> new ResourceNotFoundException("Chuyến đi không tồn tại"));
+        if (!userId.equals(booking.getPassengerId()) && !userId.equals(post.getAuthorId())) {
+            throw new AccessDeniedException("Bạn không thuộc chuyến đi này.");
+        }
+        if (booking.getStatus() != TripBookingStatus.ACCEPTED) {
+            throw new BadRequestException("Chỉ ghi vị trí cho chuyến đi đã được chấp nhận.");
+        }
         TripLocationLog log = TripLocationLog.builder()
                 .bookingId(bookingId)
                 .userId(userId)
@@ -94,7 +111,8 @@ public class TripLocationServiceImpl implements TripLocationService {
         TripLocationShare share = shareRepository.findByShareToken(shareToken)
                 .orElseThrow(() -> new ResourceNotFoundException("Link không hợp lệ hoặc đã hết hạn"));
         
-        if (share.getExpiresAt() != null && share.getExpiresAt().isBefore(LocalDateTime.now())) {
+        if (!Boolean.TRUE.equals(share.getIsActive())
+                || (share.getExpiresAt() != null && share.getExpiresAt().isBefore(LocalDateTime.now()))) {
             throw new BadRequestException("Link chia sẻ đã hết hạn");
         }
         return mapToDTO(share);
@@ -111,6 +129,13 @@ public class TripLocationServiceImpl implements TripLocationService {
                         .recordedAt(log.getRecordedAt())
                         .build())
                 .collect(Collectors.toList());
+    }
+
+    /** 32 byte ngẫu nhiên (SecureRandom), mã hóa base64url ~43 ký tự: không đoán được. */
+    private static String newShareToken() {
+        byte[] bytes = new byte[32];
+        SHARE_TOKEN_RANDOM.nextBytes(bytes);
+        return java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
     private TripLocationShareDTO mapToDTO(TripLocationShare share) {

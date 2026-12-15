@@ -14,6 +14,9 @@ import evrent.enums.TripPostStatus;
 import evrent.enums.TripPostType;
 import evrent.enums.TripVehicleType;
 import evrent.enums.VehicleType;
+import evrent.entity.TripBooking;
+import evrent.enums.TripBookingStatus;
+import evrent.repository.TripBookingRepository;
 import evrent.repository.TripConversationRepository;
 import evrent.repository.TripMessageRepository;
 import evrent.repository.TripPostRepository;
@@ -50,6 +53,51 @@ class AuthorizationIdorTest extends AbstractIntegrationTest {
 
     @Autowired
     private TripMessageRepository tripMessageRepository;
+
+    @Autowired
+    private TripBookingRepository tripBookingRepository;
+
+    @Test
+    void tripBookingsAndLocationLogsMustRejectOutsiders() throws Exception {
+        Profile author = testAuthHelper.createVerifiedRenter();
+        Profile passenger = testAuthHelper.createVerifiedRenter();
+        Profile stranger = testAuthHelper.createVerifiedRenter();
+
+        TripPost post = tripPostRepository.save(TripPost.builder()
+                .authorId(author.getId())
+                .postType(TripPostType.DRIVER_OFFER)
+                .originName("Hanoi")
+                .destinationName("Ninh Binh")
+                .departureTime(LocalDateTime.now().plusDays(1))
+                .vehicleType(TripVehicleType.XE_DIEN_4_CHO)
+                .totalSeats(3)
+                .availableSeats(2)
+                .genderPreference(GenderPreference.ALL)
+                .status(TripPostStatus.OPEN)
+                .build());
+        TripBooking booking = tripBookingRepository.save(TripBooking.builder()
+                .postId(post.getId())
+                .passengerId(passenger.getId())
+                .seatsBooked(1)
+                .status(TripBookingStatus.ACCEPTED)
+                .build());
+
+        mockMvc.perform(get("/trip-bookings/post/{id}", post.getId())
+                        .header("Authorization", testAuthHelper.bearerToken(stranger)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/trip-bookings/post/{id}", post.getId())
+                        .header("Authorization", testAuthHelper.bearerToken(author)))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/trip-locations/log/{id}", booking.getId())
+                        .param("latitude", "21.0").param("longitude", "105.8")
+                        .header("Authorization", testAuthHelper.bearerToken(stranger)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/trip-locations/log/{id}", booking.getId())
+                        .param("latitude", "21.0").param("longitude", "105.8")
+                        .header("Authorization", testAuthHelper.bearerToken(passenger)))
+                .andExpect(status().isOk());
+    }
 
     @Test
     void chatEndpointsMustRejectNonParticipantUsersAndSpoofedMyUserId() throws Exception {
