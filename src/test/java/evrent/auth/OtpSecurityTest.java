@@ -12,9 +12,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -43,7 +43,7 @@ class OtpSecurityTest extends AbstractIntegrationTest {
                 Role.USER,
                 otpService.hash(email, "654321")
         );
-        stringRedisTemplate.opsForValue().set("register:pending:" + email, objectMapper.writeValueAsString(pending), 300, TimeUnit.SECONDS);
+        stringRedisTemplate.opsForValue().set("register:pending:" + email, objectMapper.writeValueAsString(pending), Duration.ofSeconds(300));
 
         String wrongPayload = """
                 {
@@ -96,7 +96,7 @@ class OtpSecurityTest extends AbstractIntegrationTest {
                 .otpHash(otpService.hash(email, "999888"))
                 .isNewProfile(true)
                 .build();
-        stringRedisTemplate.opsForValue().set("oauth:link:pending:" + email, objectMapper.writeValueAsString(link), 300, TimeUnit.SECONDS);
+        stringRedisTemplate.opsForValue().set("oauth:link:pending:" + email, objectMapper.writeValueAsString(link), Duration.ofSeconds(300));
 
         // 1. Cooldown check on resend-link-otp: first call sets cooldown, immediate second call must be blocked
         mockMvc.perform(post("/auth/oauth/resend-link-otp").param("email", email))
@@ -106,7 +106,7 @@ class OtpSecurityTest extends AbstractIntegrationTest {
 
         // Refresh known OTP code for attempt limit test
         link.setOtpHash(otpService.hash(email, "777666"));
-        stringRedisTemplate.opsForValue().set("oauth:link:pending:" + email, objectMapper.writeValueAsString(link), 300, TimeUnit.SECONDS);
+        stringRedisTemplate.opsForValue().set("oauth:link:pending:" + email, objectMapper.writeValueAsString(link), Duration.ofSeconds(300));
 
         String wrongPayload = """
                 {
@@ -149,7 +149,7 @@ class OtpSecurityTest extends AbstractIntegrationTest {
                 Role.USER,
                 otpService.hash(email, "123456")
         );
-        stringRedisTemplate.opsForValue().set("register:pending:" + email, objectMapper.writeValueAsString(pending), 300, TimeUnit.SECONDS);
+        stringRedisTemplate.opsForValue().set("register:pending:" + email, objectMapper.writeValueAsString(pending), Duration.ofSeconds(300));
 
         String payload = """
                 {

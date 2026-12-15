@@ -6,7 +6,6 @@ import org.springframework.web.client.RestTemplate;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 @Service
 @Slf4j
@@ -43,9 +42,9 @@ public class RoutingService {
 
         List<Double> resultDistances = new ArrayList<>();
         try {
-            Map<String, Object> response = restTemplate.getForObject(urlBuilder.toString(), Map.class);
-            if (response != null && "Ok".equals(response.get("code"))) {
-                List<List<Number>> distances = (List<List<Number>>) response.get("distances");
+            OsrmTable response = restTemplate.getForObject(urlBuilder.toString(), OsrmTable.class);
+            if (response != null && "Ok".equals(response.code())) {
+                List<List<Number>> distances = response.distances();
                 if (distances != null && !distances.isEmpty()) {
                     List<Number> sourceToAll = distances.get(0);
                     // sourceToAll[0] is distance to self (0), destinations start at index 1
@@ -82,5 +81,9 @@ public class RoutingService {
                    Math.sin(dLon / 2) * Math.sin(dLon / 2);
         double c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
         return R * c;
+    }
+
+    /** The part of an OSRM table response that is used. */
+    private record OsrmTable(String code, List<List<Number>> distances) {
     }
 }

@@ -122,8 +122,8 @@ public class OAuthProviderServiceImpl implements OAuthProviderService {
             JsonNode ev = root.get("email_verified");
             if (ev.isBoolean()) {
                 emailVerified = ev.asBoolean();
-            } else if (ev.isTextual()) {
-                emailVerified = Boolean.parseBoolean(ev.asText());
+            } else if (ev.isString()) {
+                emailVerified = Boolean.parseBoolean(ev.asString());
             }
         }
 
@@ -182,7 +182,7 @@ public class OAuthProviderServiceImpl implements OAuthProviderService {
         String name = textOrNull(root, "name");
         String avatarUrl = null;
         if (root.hasNonNull("picture") && root.get("picture").hasNonNull("data") && root.get("picture").get("data").hasNonNull("url")) {
-            avatarUrl = root.get("picture").get("data").get("url").asText();
+            avatarUrl = root.get("picture").get("data").get("url").asString();
         }
 
         if (id == null || id.isBlank() || !debugUserId.equals(id)) {
@@ -208,7 +208,7 @@ public class OAuthProviderServiceImpl implements OAuthProviderService {
     }
 
     private String textOrNull(JsonNode node, String field) {
-        return node != null && node.hasNonNull(field) ? node.get(field).asText() : null;
+        return node != null && node.hasNonNull(field) ? node.get(field).asString() : null;
     }
 
     private String encode(String value) {

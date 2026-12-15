@@ -4,10 +4,11 @@ import evrent.exception.ExternalServiceException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
@@ -33,6 +34,9 @@ public class PayOSService {
 
     @Value("${payos.checkout-url}")
     private String checkoutUrl;
+
+    private static final ParameterizedTypeReference<Map<String, Object>> JSON_OBJECT = new ParameterizedTypeReference<>() {
+    };
 
     private final RestTemplate restTemplate = new RestTemplate();
 
@@ -60,11 +64,11 @@ public class PayOSService {
             HttpEntity<Map<String, Object>> request = new HttpEntity<>(payload, headers);
             
             log.info("Calling PayOS API to create payment link for order: {}", orderCode);
-            ResponseEntity<Map> response = restTemplate.postForEntity(checkoutUrl, request, Map.class);
-            
-            Map<String, Object> body = response.getBody();
-            if (body != null && "00".equals(body.get("code"))) {
-                return (Map<String, Object>) body.get("data");
+            Map<String, Object> body = restTemplate.exchange(checkoutUrl, HttpMethod.POST, request, JSON_OBJECT).getBody();
+            if (body != null && "00".equals(body.get("code")) && body.get("data") instanceof Map<?, ?> data) {
+                Map<String, Object> result = new HashMap<>();
+                data.forEach((k, v) -> result.put(String.valueOf(k), v));
+                return result;
             } else {
                 log.error("PayOS Error: {}", body);
                 throw new ExternalServiceException("PayOS refused to create the payment link");

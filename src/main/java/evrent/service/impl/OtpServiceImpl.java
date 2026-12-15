@@ -15,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
@@ -73,13 +74,13 @@ public class OtpServiceImpl implements OtpService {
                 pending.setOtpHash(hash(email, code));
                 Long remainingTtl = redisTemplate.getExpire(PENDING_PREFIX + email, TimeUnit.SECONDS);
                 long ttl = (remainingTtl != null && remainingTtl > 0) ? remainingTtl : PENDING_TTL_SECONDS;
-                redisTemplate.opsForValue().set(PENDING_PREFIX + email, objectMapper.writeValueAsString(pending), ttl, TimeUnit.SECONDS);
+                redisTemplate.opsForValue().set(PENDING_PREFIX + email, objectMapper.writeValueAsString(pending), Duration.ofSeconds(ttl));
             } catch (Exception e) {
                 log.error("[OTP] Failed to update OTP in pending key for {}", email, e);
             }
         }
 
-        redisTemplate.opsForValue().set(COOLDOWN_PREFIX + email, "1", COOLDOWN_TTL_SECONDS, TimeUnit.SECONDS);
+        redisTemplate.opsForValue().set(COOLDOWN_PREFIX + email, "1", Duration.ofSeconds(COOLDOWN_TTL_SECONDS));
 
         return code;
     }

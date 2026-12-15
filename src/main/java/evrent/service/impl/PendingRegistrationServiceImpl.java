@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.Duration;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
@@ -47,9 +48,9 @@ public class PendingRegistrationServiceImpl implements PendingRegistrationServic
 
         try {
             String json = objectMapper.writeValueAsString(pending);
-            redisTemplate.opsForValue().set(key, json, PENDING_TTL_SECONDS, TimeUnit.SECONDS);
+            redisTemplate.opsForValue().set(key, json, Duration.ofSeconds(PENDING_TTL_SECONDS));
             // Đặt cooldown chống spam gửi lại mail (60s)
-            redisTemplate.opsForValue().set(COOLDOWN_PREFIX + pending.getEmail(), "1", 60, TimeUnit.SECONDS);
+            redisTemplate.opsForValue().set(COOLDOWN_PREFIX + pending.getEmail(), "1", Duration.ofSeconds(60));
             log.info("[PendingReg] Saved pending registration for {}", pending.getEmail());
         } catch (Exception e) {
             log.error("[PendingReg] Failed to serialize pending registration", e);

@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.Duration;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 
@@ -91,7 +92,7 @@ public class OAuthLoginServiceImpl implements OAuthLoginService {
                     .avatarUrl(userInfo.getAvatarUrl())
                     .build();
             try {
-                redisTemplate.opsForValue().set(pendingKey, objectMapper.writeValueAsString(pendingInfo), 600, TimeUnit.SECONDS);
+                redisTemplate.opsForValue().set(pendingKey, objectMapper.writeValueAsString(pendingInfo), Duration.ofSeconds(600));
             } catch (Exception e) {
                 throw new IllegalStateException("Lỗi lưu trữ phiên đăng nhập OAuth.", e);
             }
@@ -207,9 +208,9 @@ public class OAuthLoginServiceImpl implements OAuthLoginService {
 
         try {
             String json = objectMapper.writeValueAsString(pendingNewUser);
-            redisTemplate.opsForValue().set(OAUTH_LINK_PREFIX + email, json, OAUTH_LINK_TTL_SECONDS, TimeUnit.SECONDS);
+            redisTemplate.opsForValue().set(OAUTH_LINK_PREFIX + email, json, Duration.ofSeconds(OAUTH_LINK_TTL_SECONDS));
             redisTemplate.delete(OAUTH_LINK_ATTEMPTS_PREFIX + email);
-            redisTemplate.opsForValue().set(OAUTH_LINK_COOLDOWN_PREFIX + email, "1", OAUTH_LINK_COOLDOWN_SECONDS, TimeUnit.SECONDS);
+            redisTemplate.opsForValue().set(OAUTH_LINK_COOLDOWN_PREFIX + email, "1", Duration.ofSeconds(OAUTH_LINK_COOLDOWN_SECONDS));
         } catch (Exception e) {
             throw new IllegalStateException("Lỗi lưu trữ phiên xác thực email.", e);
         }
@@ -242,9 +243,9 @@ public class OAuthLoginServiceImpl implements OAuthLoginService {
 
         try {
             String json = objectMapper.writeValueAsString(pendingLink);
-            redisTemplate.opsForValue().set(OAUTH_LINK_PREFIX + email, json, OAUTH_LINK_TTL_SECONDS, TimeUnit.SECONDS);
+            redisTemplate.opsForValue().set(OAUTH_LINK_PREFIX + email, json, Duration.ofSeconds(OAUTH_LINK_TTL_SECONDS));
             redisTemplate.delete(OAUTH_LINK_ATTEMPTS_PREFIX + email);
-            redisTemplate.opsForValue().set(OAUTH_LINK_COOLDOWN_PREFIX + email, "1", OAUTH_LINK_COOLDOWN_SECONDS, TimeUnit.SECONDS);
+            redisTemplate.opsForValue().set(OAUTH_LINK_COOLDOWN_PREFIX + email, "1", Duration.ofSeconds(OAUTH_LINK_COOLDOWN_SECONDS));
         } catch (Exception e) {
             throw new IllegalStateException("Lỗi lưu trữ phiên xác thực liên kết.", e);
         }
@@ -368,8 +369,8 @@ public class OAuthLoginServiceImpl implements OAuthLoginService {
             String json = objectMapper.writeValueAsString(pending);
             Long remainingTtl = redisTemplate.getExpire(key, TimeUnit.SECONDS);
             long ttl = (remainingTtl != null && remainingTtl > 0) ? remainingTtl : OAUTH_LINK_TTL_SECONDS;
-            redisTemplate.opsForValue().set(key, json, ttl, TimeUnit.SECONDS);
-            redisTemplate.opsForValue().set(cooldownKey, "1", OAUTH_LINK_COOLDOWN_SECONDS, TimeUnit.SECONDS);
+            redisTemplate.opsForValue().set(key, json, Duration.ofSeconds(ttl));
+            redisTemplate.opsForValue().set(cooldownKey, "1", Duration.ofSeconds(OAUTH_LINK_COOLDOWN_SECONDS));
 
             emailService.sendEmailVerificationCode(normalizedEmail, newOtp);
         } catch (BadRequestException ex) {

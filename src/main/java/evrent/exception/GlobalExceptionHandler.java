@@ -153,7 +153,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<ApiResponse<Object>> handleUploadTooLarge(MaxUploadSizeExceededException ex) {
-        return error(HttpStatus.PAYLOAD_TOO_LARGE, "Tệp tải lên quá lớn.");
+        return error(HttpStatus.CONTENT_TOO_LARGE, "Tệp tải lên quá lớn.");
     }
 
     @ExceptionHandler(NoResourceFoundException.class)

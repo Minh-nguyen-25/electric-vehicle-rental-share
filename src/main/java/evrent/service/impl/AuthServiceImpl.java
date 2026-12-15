@@ -28,12 +28,12 @@ import org.springframework.transaction.annotation.Transactional;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.TimeUnit;
 
 @Service
 @RequiredArgsConstructor
@@ -184,8 +184,7 @@ public class AuthServiceImpl implements AuthService {
             redisTemplate.opsForValue().set(
                     PASSWORD_RESET_PREFIX + tokenHash,
                     profile.getId().toString(),
-                    PASSWORD_RESET_TTL_SECONDS,
-                    TimeUnit.SECONDS
+                    Duration.ofSeconds(PASSWORD_RESET_TTL_SECONDS)
             );
             emailService.sendPasswordResetToken(profile.getEmail(), resetToken);
         });

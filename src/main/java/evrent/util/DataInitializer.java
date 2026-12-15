@@ -39,8 +39,8 @@ public class DataInitializer implements CommandLineRunner {
         String insertProfileSql = """
             INSERT INTO profiles (
                 id, role, full_name, phone, email, avatar_url, is_verified, email_verified, banned, auth_provider,
-                cccd_number, cccd_issued_date, cccd_issued_place, 
-                license_number, license_class, license_issued_date, 
+                cccd_number, cccd_issued_date, cccd_issued_place,
+                license_number, license_class, license_issued_date,
                 company_name, tax_code, created_at, updated_at
             )
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, false, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())

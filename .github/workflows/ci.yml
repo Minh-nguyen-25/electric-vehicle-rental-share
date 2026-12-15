@@ -36,5 +36,40 @@ jobs:
 
       # ubuntu-latest runners ship with Docker, which Testcontainers uses
       # for PostGIS and Redis. No extra services are required.
+      # verify = tests + JaCoCo coverage gate (service, security, domain >= 60% lines)
+      # + compiler warnings as errors
       - name: Run mvn verify
         run: ./mvnw -B verify
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-report
+          path: target/site/jacoco
+          retention-days: 7
+
+  frontend:
+    name: Frontend build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build

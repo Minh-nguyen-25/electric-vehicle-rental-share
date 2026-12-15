@@ -70,6 +70,7 @@ public class VehicleSlotReservationServiceImpl implements VehicleSlotReservation
             "end; " +
             "return 1;";
 
+    @SuppressWarnings("rawtypes") // Redis scripts return a raw List; elements are read as Long
     private final DefaultRedisScript<List> reserveScript = new DefaultRedisScript<>(RESERVE_LUA, List.class);
     private final DefaultRedisScript<Long> releaseScript = new DefaultRedisScript<>(RELEASE_LUA, Long.class);
 

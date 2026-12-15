@@ -6,6 +6,7 @@ import evrent.dto.ReviewResponse;
 import evrent.entity.Profile;
 import evrent.entity.Rental;
 import evrent.entity.Review;
+import evrent.enums.RentalStatus;
 import evrent.exception.BadRequestException;
 import evrent.exception.ResourceNotFoundException;
 import evrent.repository.ProfileRepository;
@@ -46,6 +47,9 @@ public class ReviewServiceImpl implements ReviewService {
                 .orElseThrow(() -> new ResourceNotFoundException("Rental not found with id: " + request.getRentalId()));
         if (!securityUtils.isAdmin() && !rental.getUserId().equals(securityUtils.currentProfileId())) {
             throw new AccessDeniedException("Bạn không có quyền đánh giá đơn thuê này.");
+        }
+        if (rental.getStatus() != RentalStatus.COMPLETED) {
+            throw new BadRequestException("Chỉ đánh giá được sau khi đã trả xe.");
         }
         if (!rental.getVehicleId().equals(request.getVehicleId())) {
             throw new BadRequestException("Xe đánh giá không khớp với xe trong đơn thuê.");

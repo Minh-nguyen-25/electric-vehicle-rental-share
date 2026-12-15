@@ -88,16 +88,16 @@ public class VietQRClient {
             }
 
             JsonNode root = objectMapper.readTree(response.body());
-            if (!"00".equals(root.path("code").asText())) {
-                throw new IllegalStateException("VietQR API error: " + root.path("desc").asText("unknown error"));
+            if (!"00".equals(root.path("code").asString())) {
+                throw new IllegalStateException("VietQR API error: " + root.path("desc").asString("unknown error"));
             }
 
             JsonNode data = root.path("data");
-            String qrCode = data.path("qrCode").asText(null);
+            String qrCode = data.path("qrCode").asString(null);
             if (qrCode == null || qrCode.isBlank()) {
                 throw new IllegalStateException("VietQR API response does not contain qrCode");
             }
-            return new VietQRPaymentData(qrCode, data.path("qrDataURL").asText(null));
+            return new VietQRPaymentData(qrCode, data.path("qrDataURL").asString(null));
         } catch (IOException ex) {
             throw new IllegalStateException("Cannot call VietQR API", ex);
         } catch (InterruptedException ex) {

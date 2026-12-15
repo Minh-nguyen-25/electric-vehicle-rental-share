@@ -15,7 +15,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.TimeUnit;
 
 /**
  * Theft heuristics for vehicles (P6-4).
@@ -72,7 +71,7 @@ public class TheftAlertService {
                     "homeLat", String.valueOf(homeLat), "homeLng", String.valueOf(homeLng),
                     "ownerId", v.getOwnerId().toString(),
                     "lastLat", String.valueOf(p.getLatitude()), "lastLng", String.valueOf(p.getLongitude())));
-            redisTemplate.expire(stateKey, 7, TimeUnit.DAYS);
+            redisTemplate.expire(stateKey, Duration.ofDays(7));
             redisTemplate.opsForZSet().add(LAST_MOVED_KEY, vehicleId, now);
             state = redisTemplate.opsForHash().entries(stateKey);
         }
@@ -124,7 +123,7 @@ public class TheftAlertService {
             long hours = Duration.ofMillis(System.currentTimeMillis() - lastMoved.longValue()).toHours();
             alert(vehicleId, v.getOwnerId(), String.format(
                     "Cảnh báo: Xe đang cho thuê không di chuyển hoặc mất tín hiệu trong hơn %d tiếng.", hours));
-            redisTemplate.opsForValue().set(notifiedKey, episode, 7, TimeUnit.DAYS);
+            redisTemplate.opsForValue().set(notifiedKey, episode, Duration.ofDays(7));
             alerts++;
         }
         return alerts;
@@ -132,7 +131,7 @@ public class TheftAlertService {
 
     private void alertWithCooldown(String vehicleId, String ownerId, String message) {
         Boolean first = redisTemplate.opsForValue()
-                .setIfAbsent(COOLDOWN_KEY_PREFIX + vehicleId, "1", COOLDOWN_MINUTES, TimeUnit.MINUTES);
+                .setIfAbsent(COOLDOWN_KEY_PREFIX + vehicleId, "1", Duration.ofMinutes(COOLDOWN_MINUTES));
         if (Boolean.TRUE.equals(first)) {
             alert(vehicleId, UUID.fromString(ownerId), message);
         }

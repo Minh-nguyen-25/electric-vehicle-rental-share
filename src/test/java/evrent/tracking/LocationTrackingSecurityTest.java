@@ -54,7 +54,7 @@ class LocationTrackingSecurityTest extends AbstractIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         JsonNode json = objectMapper.readTree(response);
-        String key = json.get("data").get("deviceKey").asText();
+        String key = json.get("data").get("deviceKey").asString();
 
         mockMvc.perform(post("/tracking/location").contentType(MediaType.APPLICATION_JSON)
                         .header("X-Device-Key", key)
