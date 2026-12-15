@@ -50,11 +50,6 @@ public class RedisConfig {
     }
 
     @Bean
-    public MessageListenerAdapter theftAlertListenerAdapter(evrent.service.TheftAlertSubscriber subscriber) {
-        return new MessageListenerAdapter(subscriber, "onMessage");
-    }
-
-    @Bean
     public MessageListenerAdapter chatListenerAdapter(ChatRedisSubscriber subscriber) {
         return new MessageListenerAdapter(subscriber, "onMessage");
     }
@@ -63,14 +58,12 @@ public class RedisConfig {
     public RedisMessageListenerContainer redisMessageListenerContainer(
             RedisConnectionFactory connectionFactory,
             MessageListenerAdapter trackingListenerAdapter,
-            MessageListenerAdapter theftAlertListenerAdapter,
             ChannelTopic vehicleLocationTopic,
             MessageListenerAdapter chatListenerAdapter,
             ChannelTopic chatTopic) {
         RedisMessageListenerContainer container = new RedisMessageListenerContainer();
         container.setConnectionFactory(connectionFactory);
         container.addMessageListener(trackingListenerAdapter, vehicleLocationTopic);
-        container.addMessageListener(theftAlertListenerAdapter, vehicleLocationTopic);
         container.addMessageListener(chatListenerAdapter, chatTopic);
         return container;
     }

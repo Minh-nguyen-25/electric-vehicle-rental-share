@@ -25,6 +25,7 @@ public class ScheduledJobs {
     private final CommissionScheduler commissionScheduler;
     private final RefreshTokenService refreshTokenService;
     private final ObjectProvider<MockTelemetryService> mockTelemetry;
+    private final evrent.service.TheftAlertService theftAlertService;
 
     @Scheduled(fixedDelayString = "${app.jobs.rental-timeout-ms:60000}")
     @SchedulerLock(name = "rental-payment-timeout", lockAtMostFor = "PT5M", lockAtLeastFor = "PT20S")
@@ -48,6 +49,12 @@ public class ScheduledJobs {
     @SchedulerLock(name = "refresh-token-purge", lockAtMostFor = "PT10M", lockAtLeastFor = "PT1M")
     public void purgeRefreshTokens() {
         refreshTokenService.purgeExpired();
+    }
+
+    @Scheduled(fixedDelayString = "${app.jobs.theft-stationary-ms:300000}")
+    @SchedulerLock(name = "theft-stationary-check", lockAtMostFor = "PT4M", lockAtLeastFor = "PT30S")
+    public void stationaryVehicles() {
+        theftAlertService.checkStationaryVehicles();
     }
 
     @Scheduled(fixedDelay = 5000)

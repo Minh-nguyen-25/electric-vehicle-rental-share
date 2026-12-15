@@ -21,6 +21,7 @@ public class LocationTrackingService {
 
     private final RedisTemplate<String, String> redisTemplate;
     private final ObjectMapper objectMapper;
+    private final TheftAlertService theftAlertService;
 
     @Value("${app.tracking.redis-channel}")
     private String trackingChannel;
@@ -67,7 +68,10 @@ public class LocationTrackingService {
                 .timestamp(Instant.now())
                 .build();
 
-        // 4. Publish lên Redis Pub/Sub channel -> RedisMessageSubscriber sẽ nhận
+        // 4. Theft heuristics run here, once per position (not on every instance via Pub/Sub)
+        theftAlertService.evaluate(payload);
+
+        // 5. Publish lên Redis Pub/Sub channel -> mọi instance đẩy WebSocket cho client của mình
         try {
             String message = objectMapper.writeValueAsString(payload);
             redisTemplate.convertAndSend(trackingChannel, message);
