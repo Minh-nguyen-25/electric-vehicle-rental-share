@@ -67,3 +67,7 @@ uploads/
 *.orig
 docs/video/**/.venv/
 docs/video/**/build/
+
+### Local-only artifacts
+docs/video/
+.superpowers/
