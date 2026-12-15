@@ -3,15 +3,17 @@ import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
 
 const WS_URL = 'http://localhost:8080/ws/tracking';
-const TOPIC = '/topic/vehicles';
+const topicFor = (vehicleId) => `/topic/vehicle/${vehicleId}`;
 
 /**
  * Custom Hook kết nối WebSocket STOMP tới backend.
+ * Cần JWT (header Authorization) và vehicleId; server chỉ cho chủ xe, admin
+ * hoặc người đang thuê xe (ACTIVE) subscribe topic của xe đó.
  * Trả về:
  *  - vehicles: Map<vehicleId, { lat, lng, speedKmh, batteryPercent, timestamp }>
  *  - isConnected: boolean
  */
-export function useVehicleTracking() {
+export function useVehicleTracking(vehicleId) {
   const [vehicles, setVehicles] = useState(new Map());
   const [isConnected, setIsConnected] = useState(false);
   const clientRef = useRef(null);
@@ -32,13 +34,17 @@ export function useVehicleTracking() {
   }, []);
 
   useEffect(() => {
+    if (!vehicleId) return undefined;
     const client = new Client({
       webSocketFactory: () => new SockJS(WS_URL),
+      connectHeaders: {
+        Authorization: `Bearer ${localStorage.getItem('evrent_token') || ''}`,
+      },
       reconnectDelay: 3000,
       onConnect: () => {
         setIsConnected(true);
         console.log('[Tracking] WebSocket đã kết nối');
-        client.subscribe(TOPIC, handleMessage);
+        client.subscribe(topicFor(vehicleId), handleMessage);
       },
       onDisconnect: () => {
         setIsConnected(false);
@@ -55,7 +61,7 @@ export function useVehicleTracking() {
     return () => {
       client.deactivate();
     };
-  }, [handleMessage]);
+  }, [handleMessage, vehicleId]);
 
   return { vehicles, isConnected };
 }

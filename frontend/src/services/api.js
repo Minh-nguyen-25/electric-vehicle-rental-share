@@ -400,7 +400,7 @@ export const cancelTripPostApi = (id) =>
 
 // ─── Trip Chat APIs ────────────────────────────────────────────────────────────
 export const getOrCreateConversationApi = (postId, myUserId, otherUserId) =>
-  apiCall(`/trip-posts/chat/conversations?postId=${postId}&myUserId=${myUserId}&otherUserId=${otherUserId}`, { method: 'POST' });
+  apiCall(`/trip-posts/chat/conversations?postId=${postId}&otherUserId=${otherUserId}`, { method: 'POST' });
 
 export const getMyConversationsApi = () =>
   apiCall('/trip-posts/chat/conversations');

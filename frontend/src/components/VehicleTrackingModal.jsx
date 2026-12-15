@@ -83,7 +83,7 @@ function SmoothMarker({ position, icon, children }) {
 }
 
 export default function VehicleTrackingModal({ isOpen, onClose, targetVehicleId }) {
-  const { vehicles, isConnected } = useVehicleTracking();
+  const { vehicles, isConnected } = useVehicleTracking(isOpen ? targetVehicleId : null);
   const [activeRentalInfo, setActiveRentalInfo] = useState(null);
 
   useEffect(() => {

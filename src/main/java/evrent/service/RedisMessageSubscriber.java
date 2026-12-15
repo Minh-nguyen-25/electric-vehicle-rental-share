@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Lắng nghe Redis Pub/Sub channel "vehicle_location_updates"
- * Khi nhận được message -> đẩy ra WebSocket topic /topic/vehicles
+ * Khi nhận được message -> đẩy ra WebSocket topic riêng của xe /topic/vehicle/{vehicleId}
  */
 @Slf4j
 @Component
@@ -21,8 +21,8 @@ public class RedisMessageSubscriber implements MessageListener {
     private final SimpMessagingTemplate messagingTemplate;
     private final ObjectMapper objectMapper;
 
-    // WebSocket topic mà các client subscribe để nhận vị trí xe
-    private static final String WS_TOPIC = "/topic/vehicles";
+    // Topic theo từng xe; quyền subscribe được kiểm tra trong WebSocketAuthInterceptor
+    private static final String WS_TOPIC_PREFIX = "/topic/vehicle/";
 
     @Override
     public void onMessage(Message message, byte[] pattern) {
@@ -30,8 +30,8 @@ public class RedisMessageSubscriber implements MessageListener {
             String body = new String(message.getBody());
             LocationTrackingResponse payload = objectMapper.readValue(body, LocationTrackingResponse.class);
 
-            // Broadcast ra cho TẤT CẢ client đang subscribe /topic/vehicles
-            messagingTemplate.convertAndSend(WS_TOPIC, payload);
+            // Chỉ chủ xe, admin và người đang thuê (ACTIVE) mới subscribe được topic này
+            messagingTemplate.convertAndSend(WS_TOPIC_PREFIX + payload.getVehicleId(), payload);
 
             log.debug("Broadcasted vehicle {} location via WebSocket", payload.getVehicleId());
         } catch (Exception e) {
