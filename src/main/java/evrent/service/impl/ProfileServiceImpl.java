@@ -42,13 +42,22 @@ public class ProfileServiceImpl implements ProfileService {
         Profile profile = getProfileById(id);
 
         if (request.getFullName() != null) profile.setFullName(request.getFullName());
-        if (request.getPhone() != null) {
+        // Email/phone of one's own account change only through the OTP flow (/profiles/me/contact-change);
+        // an admin editing another account may set them directly.
+        boolean adminEditingOther = securityUtils.isAdmin() && !id.equals(securityUtils.currentProfileId());
+        if (request.getPhone() != null && !request.getPhone().equals(profile.getPhone())) {
+            if (!adminEditingOther) {
+                throw new evrent.exception.BadRequestException("Đổi số điện thoại cần xác nhận mã OTP qua chức năng đổi thông tin liên hệ.");
+            }
             if (profileRepository.existsByPhoneAndIdNot(request.getPhone(), id)) {
                 throw new evrent.exception.BadRequestException("Số điện thoại này đã được đăng ký. Vui lòng sử dụng SĐT khác.");
             }
             profile.setPhone(request.getPhone());
         }
-        if (request.getEmail() != null) {
+        if (request.getEmail() != null && !request.getEmail().equalsIgnoreCase(String.valueOf(profile.getEmail()))) {
+            if (!adminEditingOther) {
+                throw new evrent.exception.BadRequestException("Đổi email cần xác nhận mã OTP gửi tới email mới.");
+            }
             if (profileRepository.existsByEmailAndIdNot(request.getEmail(), id)) {
                 throw new evrent.exception.BadRequestException("Email này đã được đăng ký. Vui lòng sử dụng email khác.");
             }

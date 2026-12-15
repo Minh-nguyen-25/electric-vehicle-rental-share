@@ -22,6 +22,7 @@ public class ProfileController {
 
     private final ProfileService profileService;
     private final SecurityUtils securityUtils;
+    private final evrent.service.ContactChangeService contactChangeService;
 
     @GetMapping("/me")
     public ResponseEntity<ApiResponse<ProfileResponse>> getCurrentProfile() {
@@ -34,6 +35,21 @@ public class ProfileController {
             @Valid @RequestBody UpdateProfileRequest request) {
         Profile updated = profileService.updateProfile(securityUtils.currentProfileId(), request);
         return ResponseEntity.ok(ApiResponse.success(ProfileResponse.from(updated), "Profile updated successfully"));
+    }
+
+    @PostMapping("/me/contact-change")
+    @evrent.annotation.RateLimit(key = "contact-change", limit = 3, periodSeconds = 600, type = evrent.enums.RateLimitType.USER)
+    public ResponseEntity<ApiResponse<Object>> startContactChange(@Valid @RequestBody evrent.dto.ContactChangeRequest request) {
+        contactChangeService.start(request);
+        return ResponseEntity.ok(ApiResponse.success(null, "Mã xác nhận đã được gửi tới email. Mã có hiệu lực 10 phút."));
+    }
+
+    @PostMapping("/me/contact-change/confirm")
+    @evrent.annotation.RateLimit(key = "contact-change-confirm", limit = 10, periodSeconds = 600, type = evrent.enums.RateLimitType.USER)
+    public ResponseEntity<ApiResponse<ProfileResponse>> confirmContactChange(
+            @Valid @RequestBody evrent.dto.ContactChangeConfirmRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(ProfileResponse.from(contactChangeService.confirm(request.code())),
+                "Đã cập nhật thông tin liên hệ."));
     }
 
     @GetMapping

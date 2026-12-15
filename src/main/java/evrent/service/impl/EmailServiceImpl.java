@@ -36,6 +36,14 @@ public class EmailServiceImpl implements EmailService {
         send(to, subject, body);
     }
 
+    @Override
+    public void sendContactChangedNotice(String to, String changedField) {
+        String subject = "EV Rent - Thong tin lien he da thay doi";
+        String body = "Thong tin " + changedField + " cua tai khoan EV Rent vua duoc thay doi. "
+                + "Neu khong phai ban thuc hien, hay dat lai mat khau va lien he ho tro ngay.";
+        send(to, subject, body);
+    }
+
     private void send(String to, String subject, String body) {
         JavaMailSender mailSender = mailSenderProvider.getIfAvailable();
         if (mailSender == null) {

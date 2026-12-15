@@ -189,6 +189,12 @@ export async function getProfileApi() {
 }
 
 // Cập nhật thông tin profile khách hàng đang đăng nhập
+// Đổi email/SĐT: gửi mã OTP rồi xác nhận
+export const startContactChangeApi = (email, phone) =>
+  apiCall('/profiles/me/contact-change', { method: 'POST', body: JSON.stringify({ email, phone }) });
+export const confirmContactChangeApi = (code) =>
+  apiCall('/profiles/me/contact-change/confirm', { method: 'POST', body: JSON.stringify({ code }) });
+
 export async function updateProfileApi(profileData) {
   return apiCall('/profiles/me', {
     method: 'PUT',

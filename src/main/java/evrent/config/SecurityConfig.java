@@ -67,6 +67,7 @@ public class SecurityConfig {
                         .requestMatchers(GET, "/rentals/vehicle/*/booked-slots").permitAll()
                         .requestMatchers(GET, "/profiles/me", "/profiles/*").authenticated()
                         .requestMatchers(PUT, "/profiles/me").authenticated()
+                        .requestMatchers(POST, "/profiles/me/contact-change", "/profiles/me/contact-change/confirm").authenticated()
                         .requestMatchers(GET, "/profiles").hasRole("ADMIN")
                         .requestMatchers(PUT, "/profiles/*").hasRole("ADMIN")
                         .requestMatchers(POST, "/vehicles").hasAnyRole("OWNER", "ADMIN")

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { XMarkIcon, CheckCircleIcon, KeyIcon } from '@heroicons/react/24/outline';
-import { updateProfileApi, changePasswordApi } from '../services/api';
+import { updateProfileApi, changePasswordApi, startContactChangeApi, confirmContactChangeApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
 export default function ProfileModal({ isOpen, onClose }) {
@@ -71,7 +71,19 @@ export default function ProfileModal({ isOpen, onClose }) {
     setSuccessMsg(null);
 
     try {
-      const res = await updateProfileApi(formData);
+      // Email/SĐT mới phải xác nhận bằng mã OTP gửi qua email trước khi lưu
+      const emailChanged = (formData.email || '') !== (user.email || '');
+      const phoneChanged = (formData.phone || '') !== (user.phone || '');
+      let contact = { email: user.email, phone: user.phone };
+      if (emailChanged || phoneChanged) {
+        await startContactChangeApi(emailChanged ? formData.email : null, phoneChanged ? formData.phone : null);
+        const target = emailChanged ? formData.email : user.email;
+        const code = window.prompt(`Nhập mã xác nhận 6 số đã gửi tới ${target}:`);
+        if (!code) throw new Error('Chưa nhập mã xác nhận, email/SĐT chưa được thay đổi.');
+        const confirmed = await confirmContactChangeApi(code.trim());
+        contact = { email: confirmed?.data?.email, phone: confirmed?.data?.phone };
+      }
+      const res = await updateProfileApi({ ...formData, ...contact });
       if (res?.data) {
         const updatedUser = {
           ...user,
