@@ -25,6 +25,7 @@ public class TripMessage {
     @Column(name = "conversation_id", nullable = false)
     private UUID conversationId;
 
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "conversation_id", insertable = false, updatable = false)
     private TripConversation conversation;

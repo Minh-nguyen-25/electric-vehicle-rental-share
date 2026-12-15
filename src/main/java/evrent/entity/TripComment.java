@@ -24,6 +24,7 @@ public class TripComment {
     @Column(name = "post_id", nullable = false)
     private UUID postId;
 
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "post_id", insertable = false, updatable = false)
     private TripPost post;

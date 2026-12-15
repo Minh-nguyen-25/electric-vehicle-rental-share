@@ -26,6 +26,7 @@ public class TripReview {
     @Column(name = "booking_id", nullable = false)
     private UUID bookingId;
 
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "booking_id", insertable = false, updatable = false)
     private TripBooking booking;

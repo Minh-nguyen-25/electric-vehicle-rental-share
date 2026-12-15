@@ -1,5 +1,7 @@
 package evrent.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -23,6 +25,7 @@ public class TripLocationShare {
     @Column(name = "booking_id", nullable = false)
     private UUID bookingId;
 
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "booking_id", insertable = false, updatable = false)
     private TripBooking booking;

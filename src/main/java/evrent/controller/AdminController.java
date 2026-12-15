@@ -2,6 +2,7 @@ package evrent.controller;
 
 import evrent.dto.*;
 import evrent.dto.response.ReportResponse;
+import evrent.dto.response.ResponseMapper;
 import evrent.entity.AuditLog;
 import evrent.enums.ReportStatus;
 import evrent.repository.AuditLogRepository;
@@ -23,6 +24,7 @@ import java.util.UUID;
 public class AdminController {
 
     private final AdminService adminService;
+    private final ResponseMapper mapper;
     private final AuditLogRepository auditLogRepository;
     private final CommissionService commissionService;
 
@@ -68,7 +70,7 @@ public class AdminController {
     @GetMapping("/reports")
     public ResponseEntity<ApiResponse<List<ReportResponse>>> getAllReports(
             @RequestParam(required = false) ReportStatus status) {
-        return ResponseEntity.ok(ApiResponse.success(adminService.getAllReports(status).stream().map(ReportResponse::from).toList()));
+        return ResponseEntity.ok(ApiResponse.success(mapper.reports(adminService.getAllReports(status))));
     }
 
     @PutMapping("/reports/{id}")

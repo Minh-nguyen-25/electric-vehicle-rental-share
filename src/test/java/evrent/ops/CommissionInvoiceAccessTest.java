@@ -39,4 +39,17 @@ class CommissionInvoiceAccessTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.data.invoice.id").value(invoice.getId().toString()))
                 .andExpect(jsonPath("$.data.payOS").doesNotExist());
     }
+
+    @Test
+    void adminListsCommissionsWithOwnerDetailsOutsideAnOpenSession() throws Exception {
+        Profile owner = auth.createVerifiedOwner();
+        invoiceRepository.save(CommissionInvoice.builder()
+                .ownerId(owner.getId()).month(2).year(2026).totalRevenue(2_000_000L).commissionRate(0.15)
+                .commissionAmount(300_000L).orderCode(invoiceRepository.nextOrderCode())
+                .status(CommissionStatus.PENDING).build());
+        mockMvc.perform(get("/admin/commissions").param("month", "2").param("year", "2026")
+                        .header("Authorization", auth.bearerToken(auth.createAdmin())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].ownerName").value(owner.getFullName()));
+    }
 }

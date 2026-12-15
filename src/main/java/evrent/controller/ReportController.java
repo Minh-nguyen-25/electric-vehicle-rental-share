@@ -3,6 +3,7 @@ package evrent.controller;
 import evrent.dto.ApiResponse;
 import evrent.dto.CreateReportRequest;
 import evrent.dto.response.ReportResponse;
+import evrent.dto.response.ResponseMapper;
 import evrent.entity.Report;
 import evrent.security.SecurityUtils;
 import evrent.service.ReportService;
@@ -20,19 +21,20 @@ import java.util.UUID;
 public class ReportController {
 
     private final ReportService reportService;
+    private final ResponseMapper mapper;
     private final SecurityUtils securityUtils;
 
     @PostMapping
     public ResponseEntity<ApiResponse<ReportResponse>> createReport(@Valid @RequestBody CreateReportRequest request) {
         UUID reporterId = securityUtils.currentProfileId();
         Report report = reportService.createReport(reporterId, request);
-        return ResponseEntity.ok(ApiResponse.success(ReportResponse.from(report)));
+        return ResponseEntity.ok(ApiResponse.success(mapper.report(report)));
     }
 
     @GetMapping("/me")
     public ResponseEntity<ApiResponse<List<ReportResponse>>> getMyReports() {
         UUID userId = securityUtils.currentProfileId();
         List<Report> reports = reportService.getMyReports(userId);
-        return ResponseEntity.ok(ApiResponse.success(reports.stream().map(ReportResponse::from).toList()));
+        return ResponseEntity.ok(ApiResponse.success(mapper.reports(reports)));
     }
 }
