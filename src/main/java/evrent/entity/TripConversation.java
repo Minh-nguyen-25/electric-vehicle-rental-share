@@ -25,21 +25,24 @@ public class TripConversation {
     @Column(name = "post_id", nullable = false)
     private UUID postId;
 
-    @ManyToOne(fetch = FetchType.EAGER)
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "post_id", insertable = false, updatable = false)
     private TripPost post;
 
     @Column(name = "participant1_id", nullable = false)
     private UUID participant1Id; // Thường là chủ bài đăng
 
-    @ManyToOne(fetch = FetchType.EAGER)
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "participant1_id", insertable = false, updatable = false)
     private Profile participant1;
 
     @Column(name = "participant2_id", nullable = false)
     private UUID participant2Id; // Người quan tâm
 
-    @ManyToOne(fetch = FetchType.EAGER)
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "participant2_id", insertable = false, updatable = false)
     private Profile participant2;
 

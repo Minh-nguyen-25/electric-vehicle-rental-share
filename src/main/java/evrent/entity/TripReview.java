@@ -32,14 +32,16 @@ public class TripReview {
     @Column(name = "reviewer_id", nullable = false)
     private UUID reviewerId;
 
-    @ManyToOne(fetch = FetchType.EAGER)
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "reviewer_id", insertable = false, updatable = false)
     private Profile reviewer;
 
     @Column(name = "reviewee_id", nullable = false)
     private UUID revieweeId;
 
-    @ManyToOne(fetch = FetchType.EAGER)
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "reviewee_id", insertable = false, updatable = false)
     private Profile reviewee;
 

@@ -34,7 +34,8 @@ public class Vehicle {
     @Column(name = "device_key_hash", length = 64)
     private String deviceKeyHash;
 
-    @ManyToOne(fetch = FetchType.EAGER)
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "owner_id", insertable = false, updatable = false)
     private Profile owner;
 

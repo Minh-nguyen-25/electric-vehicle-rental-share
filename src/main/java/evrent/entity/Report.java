@@ -24,14 +24,16 @@ public class Report {
     @Column(name = "reporter_id", nullable = false)
     private UUID reporterId;
 
-    @ManyToOne(fetch = FetchType.EAGER)
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "reporter_id", insertable = false, updatable = false)
     private Profile reporter;
 
     @Column(name = "reported_user_id", nullable = false)
     private UUID reportedUserId;
 
-    @ManyToOne(fetch = FetchType.EAGER)
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "reported_user_id", insertable = false, updatable = false)
     private Profile reportedUser;
 

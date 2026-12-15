@@ -27,7 +27,8 @@ public class TripPost {
     @Column(name = "author_id", nullable = false)
     private UUID authorId;
 
-    @ManyToOne(fetch = FetchType.EAGER)
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "author_id", insertable = false, updatable = false)
     private Profile author;
 

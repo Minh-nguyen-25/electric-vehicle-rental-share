@@ -26,7 +26,8 @@ public class CommissionInvoice {
     @Column(name = "owner_id", nullable = false)
     private UUID ownerId;
 
-    @ManyToOne(fetch = FetchType.EAGER)
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "owner_id", insertable = false, updatable = false)
     private Profile owner;
 

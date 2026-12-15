@@ -24,14 +24,16 @@ public class TripBooking {
     @Column(name = "post_id", nullable = false)
     private UUID postId;
 
-    @ManyToOne(fetch = FetchType.EAGER)
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "post_id", insertable = false, updatable = false)
     private TripPost post;
 
     @Column(name = "passenger_id", nullable = false)
     private UUID passengerId;
 
-    @ManyToOne(fetch = FetchType.EAGER)
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "passenger_id", insertable = false, updatable = false)
     private Profile passenger;
 

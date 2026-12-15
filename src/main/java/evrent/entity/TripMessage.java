@@ -31,7 +31,8 @@ public class TripMessage {
     @Column(name = "sender_id", nullable = false)
     private UUID senderId;
 
-    @ManyToOne(fetch = FetchType.EAGER)
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "sender_id", insertable = false, updatable = false)
     private Profile sender;
 
