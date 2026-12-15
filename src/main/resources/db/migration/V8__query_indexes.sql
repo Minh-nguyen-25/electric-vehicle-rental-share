@@ -1,0 +1,25 @@
+-- P6-1: indexes for foreign keys and the filters the application actually runs.
+CREATE INDEX IF NOT EXISTS idx_rentals_vehicle_status      ON rentals (vehicle_id, status);
+CREATE INDEX IF NOT EXISTS idx_rentals_user_created        ON rentals (user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_rentals_owner_status        ON rentals (owner_id, status);
+CREATE INDEX IF NOT EXISTS idx_rentals_status_awaiting     ON rentals (status, awaiting_payment_since);
+CREATE INDEX IF NOT EXISTS idx_payments_rental             ON payments (rental_id);
+CREATE INDEX IF NOT EXISTS idx_notifications_user_read     ON notifications (user_id, is_read, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_trip_messages_conv_sent     ON trip_messages (conversation_id, sent_at DESC);
+CREATE INDEX IF NOT EXISTS idx_trip_messages_unread        ON trip_messages (conversation_id, sender_id) WHERE is_read = FALSE;
+CREATE INDEX IF NOT EXISTS idx_trip_bookings_post          ON trip_bookings (post_id, status);
+CREATE INDEX IF NOT EXISTS idx_trip_bookings_passenger     ON trip_bookings (passenger_id);
+CREATE INDEX IF NOT EXISTS idx_trip_conversations_p1       ON trip_conversations (participant1_id);
+CREATE INDEX IF NOT EXISTS idx_trip_conversations_p2       ON trip_conversations (participant2_id);
+CREATE INDEX IF NOT EXISTS idx_trip_posts_status_departure ON trip_posts (status, departure_time);
+CREATE INDEX IF NOT EXISTS idx_trip_posts_author           ON trip_posts (author_id);
+CREATE INDEX IF NOT EXISTS idx_trip_comments_post          ON trip_comments (post_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_trip_location_logs_booking  ON trip_location_logs (booking_id, recorded_at);
+CREATE INDEX IF NOT EXISTS idx_vehicles_owner_status       ON vehicles (owner_id, status);
+CREATE INDEX IF NOT EXISTS idx_vehicles_location           ON vehicles USING gist (location);
+CREATE INDEX IF NOT EXISTS idx_reviews_vehicle             ON reviews (vehicle_id);
+CREATE INDEX IF NOT EXISTS idx_reviews_owner               ON reviews (owner_id);
+CREATE INDEX IF NOT EXISTS idx_reports_reported_user       ON reports (reported_user_id, status);
+CREATE INDEX IF NOT EXISTS idx_reports_reporter            ON reports (reporter_id);
+CREATE INDEX IF NOT EXISTS idx_rental_tracking_rental      ON rental_tracking (rental_id, recorded_at);
+CREATE INDEX IF NOT EXISTS idx_rental_tracking_vehicle     ON rental_tracking (vehicle_id, recorded_at);
