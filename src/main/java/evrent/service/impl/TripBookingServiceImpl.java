@@ -125,12 +125,12 @@ public class TripBookingServiceImpl implements TripBookingService {
         booking.setStatus(TripBookingStatus.ACCEPTED);
         bookingRepository.save(booking);
 
-        // Trừ ghế
+        // Trừ ghế. @Version on TripPost: a concurrent accept on the same post fails here instead of overselling.
         post.setAvailableSeats(post.getAvailableSeats() - booking.getSeatsBooked());
         if (post.getAvailableSeats() == 0) {
             post.setStatus(TripPostStatus.FULL);
         }
-        postRepository.save(post);
+        saveSeatsOrConflict(post);
 
         // Gửi tin nhắn vào chat
         if (conversationId != null) {
@@ -222,7 +222,7 @@ public class TripBookingServiceImpl implements TripBookingService {
             if (post.getStatus() == TripPostStatus.FULL) {
                 post.setStatus(TripPostStatus.OPEN);
             }
-            postRepository.save(post);
+            saveSeatsOrConflict(post);
         }
 
         // Thông báo cho bên kia
@@ -254,6 +254,14 @@ public class TripBookingServiceImpl implements TripBookingService {
         return bookingRepository.findByPostId(postId).stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
+    }
+
+    private void saveSeatsOrConflict(TripPost post) {
+        try {
+            postRepository.saveAndFlush(post);
+        } catch (org.springframework.dao.OptimisticLockingFailureException ex) {
+            throw new evrent.exception.ConflictException("Số ghế của chuyến đi vừa thay đổi. Vui lòng tải lại và thử lại.");
+        }
     }
 
     /** Tin nhắn hệ thống chỉ được gửi vào cuộc trò chuyện của chính bài đăng đó, mà người gọi tham gia. */

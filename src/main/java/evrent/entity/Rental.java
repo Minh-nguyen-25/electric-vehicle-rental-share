@@ -80,6 +80,10 @@ public class Rental {
     @Column(name = "discount_amount")
     private Long discountAmount;
 
+    /** True once this rental took a use of its coupon (rentals before V5 never did). */
+    @Column(name = "coupon_counted", nullable = false)
+    private Boolean couponCounted;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private RentalStatus status;
@@ -107,6 +111,7 @@ public class Rental {
         if (depositAmount == null) depositAmount = 0L;
         if (discountAmount == null) discountAmount = 0L;
         if (bufferMinutes == null) bufferMinutes = 0;
+        if (couponCounted == null) couponCounted = false;
     }
 
     @PreUpdate

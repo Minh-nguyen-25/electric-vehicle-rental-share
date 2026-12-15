@@ -50,6 +50,7 @@ public class RentalServiceImpl implements RentalService {
     private final evrent.service.NotificationService notificationService;
     private final evrent.service.VehicleSlotReservationService vehicleSlotReservationService;
     private final evrent.service.PaymentService paymentService;
+    private final evrent.service.RentalResourceReleaser resourceReleaser;
 
     @Override
     @Transactional(readOnly = true)
@@ -144,10 +145,16 @@ public class RentalServiceImpl implements RentalService {
 
         long totalAmount;
         long discountAmount;
+        Coupon coupon;
         try {
             totalAmount = RentalPricing.baseAmount(vehicle.getHourlyRate(), vehicle.getDailyRate(),
                     request.getStartTime(), request.getEndTime());
-            discountAmount = calculateCouponDiscount(request.getCouponCode(), totalAmount);
+            coupon = findUsableCoupon(request.getCouponCode(), totalAmount);
+            discountAmount = couponDiscount(coupon, totalAmount);
+            // Atomic: concurrent bookings cannot exceed maxUses. Rolled back with the rental on failure.
+            if (coupon != null && couponRepository.tryConsume(coupon.getId()) == 0) {
+                throw new BadRequestException("Mã giảm giá đã hết lượt sử dụng.");
+            }
         } catch (RuntimeException ex) {
             vehicleSlotReservationService.releaseSlot(vehicle.getId(), reservationId);
             throw ex;
@@ -168,6 +175,7 @@ public class RentalServiceImpl implements RentalService {
                 .depositAmount(depositAmount)
                 .couponCode(normalizeCouponCode(request.getCouponCode()))
                 .discountAmount(discountAmount)
+                .couponCounted(coupon != null)
                 .status(RentalStatus.PENDING_APPROVAL)
                 .bufferMinutes((int) gapMinutes)
                 .notes(request.getNotes())
@@ -224,6 +232,7 @@ public class RentalServiceImpl implements RentalService {
         if (reason != null && !reason.isBlank()) {
             rental.setNotes(reason);
         }
+        resourceReleaser.onVoided(rental);
         return rentalRepository.save(rental);
     }
 
@@ -239,8 +248,10 @@ public class RentalServiceImpl implements RentalService {
                 vehicle.setStatus(VehicleStatus.RENTED);
                 vehicleRepository.save(vehicle);
             });
-        } else if (status == RentalStatus.COMPLETED || status == RentalStatus.CANCELLED || status == RentalStatus.REJECTED) {
-            releaseVehicle(rental);
+        } else if (status == RentalStatus.COMPLETED) {
+            resourceReleaser.onCompleted(rental);
+        } else if (status == RentalStatus.CANCELLED || status == RentalStatus.REJECTED) {
+            resourceReleaser.onVoided(rental);
         }
 
         return rentalRepository.save(rental);
@@ -318,12 +329,12 @@ public class RentalServiceImpl implements RentalService {
         }
     }
 
-    private Long calculateCouponDiscount(String couponCode, Long orderAmount) {
+    /** Coupon for a new booking: must be active, in its validity window, above minAmount and have uses left. */
+    private Coupon findUsableCoupon(String couponCode, long orderAmount) {
         String normalizedCode = normalizeCouponCode(couponCode);
         if (normalizedCode == null) {
-            return 0L;
+            return null;
         }
-
         Coupon coupon = couponRepository.findByCodeAndIsActiveTrue(normalizedCode)
                 .orElseThrow(() -> new ResourceNotFoundException("Active coupon not found with code: " + normalizedCode));
         LocalDateTime now = LocalDateTime.now();
@@ -339,7 +350,13 @@ public class RentalServiceImpl implements RentalService {
         if (coupon.getMaxUses() != null && coupon.getMaxUses() > 0 && coupon.getUsedCount() >= coupon.getMaxUses()) {
             throw new BadRequestException("Mã giảm giá đã hết lượt sử dụng.");
         }
+        return coupon;
+    }
 
+    private long couponDiscount(Coupon coupon, long orderAmount) {
+        if (coupon == null) {
+            return 0L;
+        }
         long discount = coupon.getDiscountType() == DiscountType.PERCENT
                 ? RentalPricing.percentOf(orderAmount, coupon.getDiscountValue())
                 : Math.round(coupon.getDiscountValue());
@@ -431,7 +448,10 @@ public class RentalServiceImpl implements RentalService {
         Vehicle vehicle = rental.getVehicle();
         long totalAmount = RentalPricing.baseAmount(vehicle.getHourlyRate(), vehicle.getDailyRate(),
                 rental.getStartTime(), rental.getEndTime());
-        long discountAmount = calculateCouponDiscount(rental.getCouponCode(), totalAmount);
+        // The coupon was validated and its use counted at booking time; only re-apply its terms.
+        Coupon bookedCoupon = rental.getCouponCode() == null ? null
+                : couponRepository.findByCode(rental.getCouponCode()).orElse(null);
+        long discountAmount = couponDiscount(bookedCoupon, totalAmount);
         long finalAmount = Math.max(0L, totalAmount - discountAmount);
 
         rental.setTotalAmount(finalAmount);
@@ -463,9 +483,8 @@ public class RentalServiceImpl implements RentalService {
         
         RentalStateMachine.assertTransition(rental.getStatus(), RentalStatus.CANCELLED);
         rental.setStatus(RentalStatus.CANCELLED);
+        resourceReleaser.onVoided(rental);
         rental = rentalRepository.save(rental);
-        
-        releaseVehicle(rental);
         
         notificationService.createNotification(
                 rental.getOwnerId(),
@@ -498,8 +517,8 @@ public class RentalServiceImpl implements RentalService {
         rental.setStatus(RentalStatus.COMPLETED);
         
         rental = rentalRepository.save(rental);
-        
-        releaseVehicle(rental);
+
+        resourceReleaser.onCompleted(rental);
         
         String notifMsg = "Khách hàng đã trả xe lúc " + now.getHour() + ":" + now.getMinute();
         if (lateFee > 0) {
@@ -538,13 +557,5 @@ public class RentalServiceImpl implements RentalService {
         if (!securityUtils.isAdmin() && !rental.getOwnerId().equals(securityUtils.currentProfileId())) {
             throw new AccessDeniedException("Bạn không có quyền quản lý đơn thuê này.");
         }
-    }
-
-    private void releaseVehicle(Rental rental) {
-        vehicleSlotReservationService.releaseSlot(rental.getVehicleId(), rental.getId());
-        vehicleRepository.findById(rental.getVehicleId()).ifPresent(vehicle -> {
-            vehicle.setStatus(VehicleStatus.AVAILABLE);
-            vehicleRepository.save(vehicle);
-        });
     }
 }

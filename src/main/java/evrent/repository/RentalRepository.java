@@ -13,6 +13,7 @@ public interface RentalRepository extends JpaRepository<Rental, UUID> {
     List<Rental> findByUserId(UUID userId);
     List<Rental> findByOwnerId(UUID ownerId);
     List<Rental> findByVehicleId(UUID vehicleId);
+    boolean existsByVehicleIdAndStatusAndIdNot(UUID vehicleId, RentalStatus status, UUID id);
     boolean existsByVehicleIdAndUserIdAndStatus(UUID vehicleId, UUID userId, RentalStatus status);
     List<Rental> findByStatus(RentalStatus status);
     List<Rental> findByOwnerIdAndStatus(UUID ownerId, RentalStatus status);

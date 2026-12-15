@@ -86,6 +86,11 @@ public class TripPost {
     @Column(name = "available_seats", nullable = false)
     private Integer availableSeats;
 
+    /** Optimistic lock: concurrent seat changes on the same post cannot both commit. */
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version;
+
     @Column(name = "estimated_cost")
     private Long estimatedCost; // VNĐ/người
 
