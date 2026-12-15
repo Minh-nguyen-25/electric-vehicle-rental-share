@@ -10,7 +10,7 @@ Ngày: 2026-12-15 · Branch: `audit-fixes` · Nguồn: kết quả rà soát to�
 - Mọi thay đổi phá vỡ client (đổi response, đổi endpoint) ghi vào mục "Breaking changes" cuối file.
 - Cổng chất lượng mỗi phase: `./mvnw -B verify` xanh **trên máy/CI có Docker** (máy hiện tại không có Docker nên test Testcontainers chưa chạy được → xem P0-1).
 
-> **Trạng thái (2026-12-15):** P0–P5 đã xong (P3: chưa đổi `FetchType.EAGER` → `LAZY`, chuyển sang P6 cùng phần index). P4 áp dụng phương án khuyến nghị của D4, D5, D7. Migration đã dùng: V3 (device key), V4 (EXCLUDE chống đặt trùng), V5 (coupon_counted, trip_posts.version), V6 (token_version, refresh_tokens), V7 (owner_applications, audit_logs). D1 = DB, D2 = theo `RentalPricing`, D3 = admin duyệt OWNER đã chốt. Test tích hợp chạy không cần Docker: `tools/it-local.sh`.
+> **Trạng thái (2026-12-15):** P0–P6 đã xong. P4 áp dụng phương án khuyến nghị của D4, D5, D7. Migration đã dùng: V3 (device key), V4 (EXCLUDE chống đặt trùng), V5 (coupon_counted, trip_posts.version), V6 (token_version, refresh_tokens), V7 (owner_applications, audit_logs), V8 (index), V9 (shedlock), V10 (sequence orderCode). D1 = DB, D2 = theo `RentalPricing`, D3 = admin duyệt OWNER đã chốt. Test tích hợp chạy không cần Docker: `tools/it-local.sh` (225 test).
 
 ## 1. Quyết định cần bạn chốt trước khi làm (chặn phase tương ứng)
 
@@ -162,6 +162,13 @@ Thứ tự: P0 → P1 → P2 → P3 → P4 → P5 → P6 → P7. P1 và P2 có t
 **P6-6. Commission.** Mã `orderCode` từ sequence DB; tính hoa hồng bằng `BigDecimal`; job idempotent theo (owner, tháng, năm) đã có unique.
 **P6-7. Phân trang.** Chat messages (cursor theo `sentAt`), danh sách rental/notification/report; `mapToDTO` hội thoại chỉ lấy tin cuối + `countUnread`.
 **P6-8. Quan sát.** Actuator `health` + readiness (DB, Redis); log có `requestId`; metric cho webhook, rate limit, lỗi lock.
+
+**Kết quả P6 (khác kế hoạch ở các điểm sau):**
+- P6-2: mọi `@Scheduled` gom vào `config/ScheduledJobs` với `@SchedulerLock` (JDBC, giờ DB). `TripTimeoutService` vẫn tắt nên không lock.
+- P6-4: không dùng Redis Stream. Luật "xa nhà" chạy ngay tại instance nhận vị trí (một lần mỗi vị trí, không còn qua Pub/Sub), nên không cần consumer group. Luật "đứng yên > 10h" là job định kỳ có lock, đọc ZSET `alert:last-moved`, chỉ xét xe RENTED, mỗi đợt đứng yên cảnh báo một lần; luật này cũng bắt được xe mất tín hiệu.
+- P6-6: tính hoa hồng bằng BigDecimal đã có từ P2 (`RentalPricing.percentOf`).
+- P6-7: rentals/reports chưa phân trang (danh sách theo người dùng còn nhỏ). Tìm xe trống bỏ N+1, dùng một truy vấn theo đúng luật chồng lấn của V4.
+- EAGER → LAZY: mọi `@ManyToOne` LAZY + `@JsonIgnore`, `default_batch_fetch_size=50`. `@ElementCollection` ảnh vẫn EAGER. Open-in-view vẫn bật (mapper DTO chạy ở controller): tắt nó là việc của P7.
 
 ---
 
