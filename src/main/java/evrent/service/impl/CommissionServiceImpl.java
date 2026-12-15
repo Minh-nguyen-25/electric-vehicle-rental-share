@@ -28,6 +28,7 @@ import java.util.stream.Collectors;
 public class CommissionServiceImpl implements CommissionService {
 
     private static final double COMMISSION_RATE = 0.15;
+    private static final double COMMISSION_PERCENT = 15.0;
     private final CommissionInvoiceRepository commissionInvoiceRepository;
     private final ProfileRepository profileRepository;
     private final RentalRepository rentalRepository;
@@ -58,7 +59,7 @@ public class CommissionServiceImpl implements CommissionService {
                 continue;
             }
 
-            long commissionAmount = Math.round(revenue * COMMISSION_RATE);
+            long commissionAmount = evrent.domain.RentalPricing.percentOf(revenue, COMMISSION_PERCENT);
 
             // Sinh mã đơn hàng (orderCode) là số dương cho PayOS
             String timePrefix = new java.text.SimpleDateFormat("yyMMddHHmmss").format(new java.util.Date());

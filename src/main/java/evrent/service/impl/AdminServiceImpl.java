@@ -231,7 +231,7 @@ public class AdminServiceImpl implements AdminService {
             
             Optional<CommissionInvoice> invoiceOpt = commissionInvoiceRepository.findByOwnerIdAndMonthAndYear(owner.getId(), month, year);
             String status = invoiceOpt.map(inv -> inv.getStatus().name()).orElse("CHƯA CHỐT");
-            Long commission = invoiceOpt.map(CommissionInvoice::getCommissionAmount).orElse((long)(revenue * 0.15));
+            Long commission = invoiceOpt.map(CommissionInvoice::getCommissionAmount).orElse(evrent.domain.RentalPricing.percentOf(revenue, 15.0));
             
             return OwnerRevenueResponse.builder()
                     .ownerId(owner.getId())

@@ -1,6 +1,7 @@
 package evrent.service.impl;
 
 import evrent.dto.ApproveRentalRequest;
+import evrent.domain.RentalPricing;
 import evrent.domain.RentalStateMachine;
 import evrent.exception.BadRequestException;
 import evrent.security.SecurityUtils;
@@ -25,7 +26,6 @@ import evrent.repository.RentalTrackingRepository;
 import evrent.repository.VehicleRepository;
 import evrent.service.RentalService;
 
-import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
@@ -136,10 +136,18 @@ public class RentalServiceImpl implements RentalService {
             throw new BadRequestException("Bạn không thể thuê xe của chính mình.");
         }
 
-        Long totalAmount = calculateRentalAmount(vehicle, request);
-        Long discountAmount = calculateCouponDiscount(request.getCouponCode(), totalAmount);
-        Long finalAmount = Math.max(0L, totalAmount - discountAmount);
-        Long depositAmount = Math.round(finalAmount * 0.2);
+        long totalAmount;
+        long discountAmount;
+        try {
+            totalAmount = RentalPricing.baseAmount(vehicle.getHourlyRate(), vehicle.getDailyRate(),
+                    request.getStartTime(), request.getEndTime());
+            discountAmount = calculateCouponDiscount(request.getCouponCode(), totalAmount);
+        } catch (RuntimeException ex) {
+            vehicleSlotReservationService.releaseSlot(vehicle.getId(), reservationId);
+            throw ex;
+        }
+        long finalAmount = Math.max(0L, totalAmount - discountAmount);
+        long depositAmount = RentalPricing.deposit(finalAmount);
 
         Rental rental = Rental.builder()
                 .userId(userId)
@@ -303,17 +311,6 @@ public class RentalServiceImpl implements RentalService {
         }
     }
 
-    private Long calculateRentalAmount(Vehicle vehicle, CreateRentalRequest request) {
-        Duration duration = Duration.between(request.getStartTime(), request.getEndTime());
-        long totalMinutes = duration.toMinutes();
-        
-        long days = totalMinutes / (24 * 60);
-        long remainingMinutes = totalMinutes % (24 * 60);
-        long hours = remainingMinutes / 60;
-        
-        return (days * vehicle.getDailyRate()) + (hours * vehicle.getHourlyRate());
-    }
-
     private Long calculateCouponDiscount(String couponCode, Long orderAmount) {
         String normalizedCode = normalizeCouponCode(couponCode);
         if (normalizedCode == null) {
@@ -337,7 +334,7 @@ public class RentalServiceImpl implements RentalService {
         }
 
         long discount = coupon.getDiscountType() == DiscountType.PERCENT
-                ? Math.round(orderAmount * (coupon.getDiscountValue() / 100.0))
+                ? RentalPricing.percentOf(orderAmount, coupon.getDiscountValue())
                 : Math.round(coupon.getDiscountValue());
         if (coupon.getMaxDiscount() != null && coupon.getMaxDiscount() > 0) {
             discount = Math.min(discount, coupon.getMaxDiscount());
@@ -423,18 +420,17 @@ public class RentalServiceImpl implements RentalService {
 
         validateAvailability(rental.getVehicle(), rental.getStartTime(), rental.getEndTime(), rental.getId());
 
-        // Recalculate amount
+        // Recalculate amount (same rules as createRental)
         Vehicle vehicle = rental.getVehicle();
-        long hours = Duration.between(rental.getStartTime(), rental.getEndTime()).toHours();
-        long days = hours / 24;
-        long remainingHours = hours % 24;
-        Long totalAmount = (days * vehicle.getDailyRate()) + (remainingHours * vehicle.getHourlyRate());
-        Long discountAmount = calculateCouponDiscount(rental.getCouponCode(), totalAmount);
-        Long finalAmount = Math.max(0L, totalAmount - discountAmount);
-        
+        long totalAmount = RentalPricing.baseAmount(vehicle.getHourlyRate(), vehicle.getDailyRate(),
+                rental.getStartTime(), rental.getEndTime());
+        long discountAmount = calculateCouponDiscount(rental.getCouponCode(), totalAmount);
+        long finalAmount = Math.max(0L, totalAmount - discountAmount);
+
         rental.setTotalAmount(finalAmount);
+        rental.setDiscountAmount(discountAmount);
         if (rental.getStatus() == RentalStatus.PENDING_APPROVAL || rental.getStatus() == RentalStatus.AWAITING_PAYMENT) {
-            rental.setDepositAmount((long) (finalAmount * 0.2));
+            rental.setDepositAmount(RentalPricing.deposit(finalAmount));
         }
         
         return rentalRepository.save(rental);
@@ -481,16 +477,8 @@ public class RentalServiceImpl implements RentalService {
         LocalDateTime now = LocalDateTime.now();
         rental.setActualReturnTime(now);
         
-        // Tính phí trả muộn
-        long lateFee = 0;
-        if (now.isAfter(rental.getEndTime())) {
-            long lateMinutes = java.time.Duration.between(rental.getEndTime(), now).toMinutes();
-            long lateHours = (long) Math.ceil((double) lateMinutes / 60);
-            if (lateHours > 0) {
-                // Phí phạt = số giờ muộn * (giá theo giờ * 1.5)
-                lateFee = (long) (lateHours * (rental.getVehicle().getHourlyRate() * 1.5));
-            }
-        }
+        // Phí trả muộn: mỗi giờ (bắt đầu) trễ = 1.5 x giá theo giờ
+        long lateFee = RentalPricing.lateFee(rental.getVehicle().getHourlyRate(), rental.getEndTime(), now);
         rental.setLateFee(lateFee);
         rental.setStatus(RentalStatus.COMPLETED);
         

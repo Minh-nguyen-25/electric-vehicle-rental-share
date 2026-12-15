@@ -48,4 +48,21 @@ class RentalPricingTest {
     void depositRoundsHalfUp() {
         assertEquals(66_667, RentalPricing.deposit(333_333));
     }
+
+    @Test
+    void percentDiscountUsesExactDecimalRounding() {
+        assertEquals(33_333, RentalPricing.percentOf(333_330, 10.0));
+        assertEquals(1, RentalPricing.percentOf(5, 15.0)); // 0.75 -> 1 (HALF_UP)
+        assertEquals(0, RentalPricing.percentOf(0, 50.0));
+    }
+
+    @Test
+    void lateFeeIsCeilHoursTimesOneAndHalfHourlyRate() {
+        LocalDateTime end = START.plusHours(5);
+        assertEquals(0, RentalPricing.lateFee(HOURLY, end, end));
+        assertEquals(0, RentalPricing.lateFee(HOURLY, end, end.minusMinutes(30)));
+        assertEquals(75_000, RentalPricing.lateFee(HOURLY, end, end.plusMinutes(1)));
+        assertEquals(150_000, RentalPricing.lateFee(HOURLY, end, end.plusMinutes(61)));
+        assertEquals(1_499, RentalPricing.lateFee(999, end, end.plusMinutes(60))); // 1498.5 -> 1499 (HALF_UP)
+    }
 }
