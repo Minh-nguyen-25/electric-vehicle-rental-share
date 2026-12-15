@@ -5,7 +5,6 @@ import evrent.enums.RentalStatus;
 import evrent.repository.RentalRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
@@ -14,7 +13,8 @@ import java.util.List;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-@ConditionalOnProperty(name = "app.mock.telemetry.enabled", havingValue = "true", matchIfMissing = true)
+// Demo data generator: off unless explicitly enabled (dev profile only).
+@ConditionalOnProperty(name = "app.mock.telemetry.enabled", havingValue = "true", matchIfMissing = false)
 public class MockTelemetryService {
 
     private final RentalRepository rentalRepository;
@@ -78,7 +78,6 @@ public class MockTelemetryService {
 
     private int currentIndex = 0;
     
-    @Scheduled(fixedRate = 5000) 
     public void simulateTelemetry() {
         // Set a fake Admin SecurityContext to bypass ensureRentalViewer
         evrent.entity.Profile adminProfile = new evrent.entity.Profile();

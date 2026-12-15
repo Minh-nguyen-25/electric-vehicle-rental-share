@@ -8,7 +8,6 @@ import evrent.repository.RefreshTokenRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -109,7 +108,6 @@ public class RefreshTokenService {
         repository.revokeAllForProfile(profileId, LocalDateTime.now());
     }
 
-    @Scheduled(cron = "0 17 3 * * *")
     @Transactional
     public void purgeExpired() {
         int n = repository.deleteExpiredBefore(LocalDateTime.now().minusDays(1));

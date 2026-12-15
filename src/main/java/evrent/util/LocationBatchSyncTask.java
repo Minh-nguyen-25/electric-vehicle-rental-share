@@ -7,7 +7,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.geo.Point;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.scheduling.annotation.EnableScheduling;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
@@ -33,7 +32,6 @@ public class LocationBatchSyncTask {
     private static final String GEO_KEY = "vehicle:geo:current";
     private static final String META_KEY_PREFIX = "vehicle:meta:";
 
-    @Scheduled(cron = "${app.tracking.batch-cron}")
     public void syncLocationsToDB() {
         log.info("[Tracking Batch] Bắt đầu đồng bộ vị trí xe từ Redis -> PostgreSQL...");
 

@@ -6,7 +6,6 @@ import evrent.enums.RentalStatus;
 import evrent.repository.RentalRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,7 +22,6 @@ public class RentalTimeoutService {
     private final NotificationService notificationService;
     private final RentalResourceReleaser resourceReleaser;
 
-    @Scheduled(fixedRate = 60000) // Run every minute
     @Transactional
     public void cancelExpiredRentals() {
         LocalDateTime now = LocalDateTime.now();
