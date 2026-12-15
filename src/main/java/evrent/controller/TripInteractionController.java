@@ -1,5 +1,7 @@
 package evrent.controller;
 
+import jakarta.validation.Valid;
+
 import evrent.dto.TripCommentDTO;
 import evrent.dto.TripReportDTO;
 import evrent.dto.TripReviewDTO;
@@ -24,8 +26,8 @@ public class TripInteractionController {
 
     // --- Comments ---
     @PostMapping("/posts/{postId}/comments")
-    public ResponseEntity<TripCommentDTO> addComment(@PathVariable UUID postId, @RequestBody String content) {
-        return ResponseEntity.ok(commentService.addComment(postId, content));
+    public ResponseEntity<TripCommentDTO> addComment(@PathVariable UUID postId, @Valid @RequestBody evrent.dto.CreateTripCommentRequest request) {
+        return ResponseEntity.ok(commentService.addComment(postId, request.content().strip()));
     }
 
     @GetMapping("/posts/{postId}/comments")
@@ -41,7 +43,7 @@ public class TripInteractionController {
 
     // --- Reviews ---
     @PostMapping("/reviews")
-    public ResponseEntity<TripReviewDTO> createReview(@RequestBody TripReviewDTO request) {
+    public ResponseEntity<TripReviewDTO> createReview(@Valid @RequestBody TripReviewDTO request) {
         return ResponseEntity.ok(reviewService.createReview(request));
     }
 
@@ -57,7 +59,7 @@ public class TripInteractionController {
 
     // --- Reports ---
     @PostMapping("/reports")
-    public ResponseEntity<TripReportDTO> createReport(@RequestBody TripReportDTO request) {
+    public ResponseEntity<TripReportDTO> createReport(@Valid @RequestBody TripReportDTO request) {
         return ResponseEntity.ok(reportService.createReport(request));
     }
 

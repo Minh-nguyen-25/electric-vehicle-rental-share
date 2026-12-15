@@ -1,5 +1,7 @@
 package evrent.dto;
 
+import jakarta.validation.constraints.*;
+
 import lombok.Data;
 import java.time.LocalDateTime;
 
@@ -7,5 +9,6 @@ import java.time.LocalDateTime;
 public class UpdateRentalRequest {
     private LocalDateTime startTime;
     private LocalDateTime endTime;
+    @Size(max = 1000)
     private String notes;
 }

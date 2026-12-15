@@ -1,5 +1,7 @@
 package evrent.controller;
 
+import jakarta.validation.Valid;
+
 import evrent.dto.TripConversationDTO;
 import evrent.dto.TripMessageDTO;
 import evrent.enums.TripMessageType;
@@ -60,7 +62,7 @@ public class TripChatController {
     }
 
     @PostMapping("/messages")
-    public ResponseEntity<TripMessageDTO> sendMessage(@RequestBody TripMessageDTO messageDTO) {
+    public ResponseEntity<TripMessageDTO> sendMessage(@Valid @RequestBody TripMessageDTO messageDTO) {
         TripMessageType type = messageDTO.getMessageType() != null ? messageDTO.getMessageType() : TripMessageType.TEXT;
         if (!CLIENT_MESSAGE_TYPES.contains(type)) {
             throw new BadRequestException("Loại tin nhắn không hợp lệ.");

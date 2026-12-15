@@ -1,5 +1,7 @@
 package evrent.controller;
 
+import jakarta.validation.Valid;
+
 import evrent.dto.TripBookingRequestDTO;
 import evrent.dto.TripBookingResponseDTO;
 import evrent.service.TripBookingService;
@@ -18,7 +20,7 @@ public class TripBookingController {
     private final TripBookingService bookingService;
 
     @PostMapping("/request")
-    public ResponseEntity<TripBookingResponseDTO> createBookingRequest(@RequestBody TripBookingRequestDTO request) {
+    public ResponseEntity<TripBookingResponseDTO> createBookingRequest(@Valid @RequestBody TripBookingRequestDTO request) {
         return ResponseEntity.ok(bookingService.createBookingRequest(request));
     }
 

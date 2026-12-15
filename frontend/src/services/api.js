@@ -19,7 +19,12 @@ async function apiCall(endpoint, options = {}) {
 
   if (!response.ok) {
     // Ưu tiên message từ backend
-    const msg = data?.message || data?.error || `Lỗi từ máy chủ (${response.status})`;
+    let msg = data?.message || data?.error || `Lỗi từ máy chủ (${response.status})`;
+    // Lỗi @Valid: backend trả { message: 'Validation failed', data: { field: lỗi } }
+    if (data?.data && typeof data.data === 'object' && !Array.isArray(data.data)) {
+      const details = Object.entries(data.data).map(([field, err]) => `${field}: ${err}`).join('; ');
+      if (details) msg = `Dữ liệu không hợp lệ — ${details}`;
+    }
     throw new Error(msg);
   }
 

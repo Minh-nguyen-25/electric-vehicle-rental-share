@@ -1,5 +1,7 @@
 package evrent.dto;
 
+import jakarta.validation.constraints.*;
+
 import evrent.enums.GenderPreference;
 import evrent.enums.TripPostType;
 import evrent.enums.TripVehicleType;
@@ -16,26 +18,46 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class TripPostRequest {
+    @NotNull
     private TripPostType postType;
+    @NotBlank @Size(max = 255)
     private String originName;
+    @Size(max = 500)
     private String originAddress;
+    @NotNull @DecimalMin("-90") @DecimalMax("90")
     private Double originLat;
+    @NotNull @DecimalMin("-180") @DecimalMax("180")
     private Double originLng;
+    @NotBlank @Size(max = 255)
     private String destinationName;
+    @Size(max = 500)
     private String destinationAddress;
+    @NotNull @DecimalMin("-90") @DecimalMax("90")
     private Double destinationLat;
+    @NotNull @DecimalMin("-180") @DecimalMax("180")
     private Double destinationLng;
-    private List<WaypointDTO> waypoints;
+    @Size(max = 10)
+    private List<@jakarta.validation.Valid WaypointDTO> waypoints;
+    @NotNull @Future
     private LocalDateTime departureTime;
     private TripVehicleType vehicleType;
+    @Size(max = 500)
     private String vehicleDescription;
+    @NotNull @Min(1) @Max(50)
     private Integer totalSeats;
+    @Min(0) @Max(50)
     private Integer availableSeats;
+    @PositiveOrZero
     private Long estimatedCost;
+    @Size(max = 500)
     private String costNote;
+    @Size(max = 255)
     private String luggageAllowance;
     private GenderPreference genderPreference;
+    @Size(max = 20)
     private String driverGender;
-    private List<String> rideRules;
+    @Size(max = 20)
+    private List<@Size(max = 200) String> rideRules;
+    @Size(max = 4000)
     private String description;
 }

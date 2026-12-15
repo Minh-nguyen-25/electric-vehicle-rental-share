@@ -10,7 +10,7 @@ Ngày: 2026-12-15 · Branch: `audit-fixes` · Nguồn: kết quả rà soát to�
 - Mọi thay đổi phá vỡ client (đổi response, đổi endpoint) ghi vào mục "Breaking changes" cuối file.
 - Cổng chất lượng mỗi phase: `./mvnw -B verify` xanh **trên máy/CI có Docker** (máy hiện tại không có Docker nên test Testcontainers chưa chạy được → xem P0-1).
 
-> **Trạng thái (2026-12-15):** P0, P1, P2 đã xong. Migration đã dùng: V3 (device key), V4 (EXCLUDE chống đặt trùng), V5 (coupon_counted, trip_posts.version). D1 = DB, D2 = theo `RentalPricing`, D3 = admin duyệt OWNER đã chốt. Test tích hợp chạy không cần Docker: `tools/it-local.sh`.
+> **Trạng thái (2026-12-15):** P0, P1, P2, P3 đã xong (P3: chưa đổi `FetchType.EAGER` → `LAZY`, chuyển sang P6 cùng phần index). Migration đã dùng: V3 (device key), V4 (EXCLUDE chống đặt trùng), V5 (coupon_counted, trip_posts.version). D1 = DB, D2 = theo `RentalPricing`, D3 = admin duyệt OWNER đã chốt. Test tích hợp chạy không cần Docker: `tools/it-local.sh`.
 
 ## 1. Quyết định cần bạn chốt trước khi làm (chặn phase tương ứng)
 

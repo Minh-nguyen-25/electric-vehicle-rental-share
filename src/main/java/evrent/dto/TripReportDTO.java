@@ -1,5 +1,7 @@
 package evrent.dto;
 
+import jakarta.validation.constraints.*;
+
 import evrent.enums.ReportStatus;
 import evrent.enums.TripReportReason;
 import lombok.AllArgsConstructor;
@@ -20,9 +22,12 @@ public class TripReportDTO {
     private UUID reporterId;
     private UUID reportedUserId;
     private UUID reportedPostId;
+    @NotNull
     private TripReportReason reason;
+    @Size(max = 4000)
     private String description;
-    private List<String> evidenceUrls;
+    @Size(max = 10)
+    private List<@Size(max = 500) String> evidenceUrls;
     private ReportStatus status;
     private String adminNotes;
     private LocalDateTime createdAt;

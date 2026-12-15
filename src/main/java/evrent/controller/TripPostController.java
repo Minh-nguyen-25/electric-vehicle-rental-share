@@ -1,5 +1,7 @@
 package evrent.controller;
 
+import jakarta.validation.Valid;
+
 import evrent.dto.TripPostRequest;
 import evrent.dto.TripPostResponse;
 import evrent.enums.GenderPreference;
@@ -21,12 +23,12 @@ public class TripPostController {
     private final TripPostService tripPostService;
 
     @PostMapping
-    public ResponseEntity<TripPostResponse> createPost(@RequestBody TripPostRequest request) {
+    public ResponseEntity<TripPostResponse> createPost(@Valid @RequestBody TripPostRequest request) {
         return ResponseEntity.ok(tripPostService.createPost(request));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<TripPostResponse> updatePost(@PathVariable UUID id, @RequestBody TripPostRequest request) {
+    public ResponseEntity<TripPostResponse> updatePost(@PathVariable UUID id, @Valid @RequestBody TripPostRequest request) {
         return ResponseEntity.ok(tripPostService.updatePost(id, request));
     }
 

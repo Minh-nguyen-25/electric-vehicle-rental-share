@@ -1,5 +1,7 @@
 package evrent.controller;
 
+import jakarta.validation.Valid;
+
 import evrent.dto.response.ReportResponse;
 
 import evrent.dto.ApiResponse;
@@ -23,7 +25,7 @@ public class ReportController {
     private final SecurityUtils securityUtils;
 
     @PostMapping
-    public ResponseEntity<ApiResponse<ReportResponse>> createReport(@RequestBody CreateReportRequest request) {
+    public ResponseEntity<ApiResponse<ReportResponse>> createReport(@Valid @RequestBody CreateReportRequest request) {
         UUID reporterId = securityUtils.currentProfileId();
         Report report = reportService.createReport(reporterId, request);
         return ResponseEntity.ok(ApiResponse.success(ReportResponse.from(report)));

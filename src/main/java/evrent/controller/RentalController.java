@@ -68,7 +68,7 @@ public class RentalController {
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<RentalResponse>> updateRental(
             @PathVariable UUID id,
-            @RequestBody UpdateRentalRequest request) {
+            @Valid @RequestBody UpdateRentalRequest request) {
         Rental updated = rentalService.updateRental(id, request);
         return ResponseEntity.ok(ApiResponse.success(mapper.rental(updated), "Rental updated successfully"));
     }
@@ -76,7 +76,7 @@ public class RentalController {
     @PostMapping("/{id}/cancel")
     public ResponseEntity<ApiResponse<RentalResponse>> cancelRental(
             @PathVariable UUID id,
-            @RequestBody(required = false) CancelRentalRequest request) {
+            @Valid @RequestBody(required = false) CancelRentalRequest request) {
         Rental cancelled = rentalService.cancelRental(id, request != null ? request : new CancelRentalRequest());
         return ResponseEntity.ok(ApiResponse.success(mapper.rental(cancelled), "Rental cancelled successfully"));
     }
@@ -84,7 +84,7 @@ public class RentalController {
     @PostMapping("/{id}/approve")
     public ResponseEntity<ApiResponse<RentalResponse>> approveRental(
             @PathVariable UUID id,
-            @RequestBody(required = false) ApproveRentalRequest request) {
+            @Valid @RequestBody(required = false) ApproveRentalRequest request) {
         Rental rental = rentalService.approveRental(id, request != null ? request : new ApproveRentalRequest());
         return ResponseEntity.ok(ApiResponse.success(mapper.rental(rental), "Rental approved. User can choose payment method"));
     }
@@ -131,8 +131,8 @@ public class RentalController {
     @PostMapping("/{id}/confirm-payment")
     public ResponseEntity<ApiResponse<Void>> confirmPayment(
             @PathVariable UUID id,
-            @RequestBody java.util.Map<String, String> request) {
-        String orderCode = request.get("orderCode");
+            @Valid @RequestBody evrent.dto.ConfirmPaymentRequest request) {
+        String orderCode = request.orderCode();
         rentalService.confirmPayment(id, orderCode);
         return ResponseEntity.ok(ApiResponse.success(null, "Xác nhận thanh toán thành công"));
     }

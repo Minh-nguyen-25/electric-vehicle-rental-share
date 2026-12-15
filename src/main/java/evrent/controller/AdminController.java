@@ -1,5 +1,7 @@
 package evrent.controller;
 
+import jakarta.validation.Valid;
+
 import evrent.dto.response.ReportResponse;
 
 import evrent.dto.*;
@@ -49,7 +51,7 @@ public class AdminController {
     @PostMapping("/users/{id}/ban")
     public ResponseEntity<ApiResponse<Void>> banUser(
             @PathVariable UUID id,
-            @RequestBody BanUserRequest request) {
+            @Valid @RequestBody BanUserRequest request) {
         adminService.banUser(id, request.getReason());
         return ResponseEntity.ok(ApiResponse.success(null));
     }
@@ -71,7 +73,7 @@ public class AdminController {
     @PutMapping("/reports/{id}")
     public ResponseEntity<ApiResponse<Void>> updateReport(
             @PathVariable UUID id,
-            @RequestBody UpdateReportRequest request) {
+            @Valid @RequestBody UpdateReportRequest request) {
         adminService.updateReportStatus(id, request.getStatus(), request.getAdminNotes());
         return ResponseEntity.ok(ApiResponse.success(null));
     }
