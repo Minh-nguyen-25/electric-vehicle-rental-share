@@ -66,7 +66,7 @@ export default function OwnerProfileModal({ isOpen, onClose, owner }) {
               </h2>
               <div className="flex items-center gap-4 mt-1">
                 <p className="text-slate-500 font-medium flex items-center gap-1.5 text-sm">
-                  <PhoneIcon className="w-4 h-4" /> {owner.phone}
+                  <PhoneIcon className="w-4 h-4" /> {owner.phone || 'Số điện thoại hiển thị sau khi đặt xe'}
                 </p>
                 <div className="flex items-center gap-1.5 text-sm">
                   <StarIconSolid className="w-4 h-4 text-yellow-400" />

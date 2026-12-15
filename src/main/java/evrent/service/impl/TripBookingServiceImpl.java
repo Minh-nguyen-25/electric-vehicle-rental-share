@@ -118,7 +118,7 @@ public class TripBookingServiceImpl implements TripBookingService {
 
         TripPost post = postRepository.findById(booking.getPostId()).orElseThrow();
         if (!post.getAuthorId().equals(authorId)) {
-            throw new BadRequestException("Chỉ chủ bài đăng mới được quyền duyệt chuyến");
+            throw new AccessDeniedException("Chỉ chủ bài đăng mới được quyền duyệt chuyến");
         }
         if (booking.getStatus() != TripBookingStatus.REQUESTED) {
             throw new BadRequestException("Yêu cầu không hợp lệ (không ở trạng thái REQUESTED)");
@@ -170,7 +170,7 @@ public class TripBookingServiceImpl implements TripBookingService {
 
         TripPost post = postRepository.findById(booking.getPostId()).orElseThrow();
         if (!post.getAuthorId().equals(authorId)) {
-            throw new BadRequestException("Chỉ chủ bài đăng mới được quyền từ chối chuyến");
+            throw new AccessDeniedException("Chỉ chủ bài đăng mới được quyền từ chối chuyến");
         }
         if (booking.getStatus() != TripBookingStatus.REQUESTED) {
             throw new BadRequestException("Yêu cầu không hợp lệ");
@@ -211,7 +211,7 @@ public class TripBookingServiceImpl implements TripBookingService {
         TripPost post = postRepository.findById(booking.getPostId()).orElseThrow();
 
         if (!booking.getPassengerId().equals(userId) && !post.getAuthorId().equals(userId)) {
-            throw new BadRequestException("Không có quyền hủy chuyến này");
+            throw new AccessDeniedException("Không có quyền hủy chuyến này");
         }
         
         if (booking.getStatus() == TripBookingStatus.COMPLETED || booking.getStatus() == TripBookingStatus.CANCELLED) {

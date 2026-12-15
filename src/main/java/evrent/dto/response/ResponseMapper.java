@@ -77,7 +77,12 @@ public class ResponseMapper {
     private VehicleResponse vehicle(Vehicle v, Map<UUID, Profile> owners) {
         boolean privileged = isAdminOr(v.getOwnerId());
         boolean hideLivePosition = !privileged && v.getStatus() == VehicleStatus.RENTED;
-        return new VehicleResponse(v.getId(), v.getOwnerId(), ProfileSummaryResponse.from(owners.get(v.getOwnerId())),
+        ProfileSummaryResponse owner = ProfileSummaryResponse.from(owners.get(v.getOwnerId()));
+        // Vehicle listings are public: the owner's phone is shared only through a rental.
+        if (owner != null && !privileged) {
+            owner = owner.withoutPhone();
+        }
+        return new VehicleResponse(v.getId(), v.getOwnerId(), owner,
                 v.getBrand(), v.getModel(), v.getVehicleType(), v.getYear(), v.getSeats(),
                 privileged ? v.getFrameNumber() : null,
                 privileged ? v.getEngineNumber() : null,

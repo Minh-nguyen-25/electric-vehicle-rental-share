@@ -27,4 +27,9 @@ public record ProfileSummaryResponse(
         return new ProfileSummaryResponse(p.getId(), p.getFullName(), p.getCompanyName(), p.getAvatarUrl(),
                 p.getPhone(), p.getRole(), p.getIsVerified(), p.getGender(), p.getTripCompletedCount());
     }
+
+    /** The same summary without the phone number, for public listings. */
+    public ProfileSummaryResponse withoutPhone() {
+        return new ProfileSummaryResponse(id, fullName, companyName, avatarUrl, null, role, isVerified, gender, tripCompletedCount);
+    }
 }
