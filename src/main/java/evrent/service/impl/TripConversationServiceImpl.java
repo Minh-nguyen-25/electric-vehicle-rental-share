@@ -8,7 +8,10 @@ import evrent.entity.TripMessage;
 import evrent.repository.ProfileRepository;
 import evrent.repository.TripConversationRepository;
 import evrent.repository.TripMessageRepository;
+import evrent.exception.BadRequestException;
+import evrent.exception.ResourceNotFoundException;
 import evrent.security.SecurityUtils;
+import org.springframework.security.access.AccessDeniedException;
 import evrent.service.TripConversationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -28,20 +31,35 @@ public class TripConversationServiceImpl implements TripConversationService {
     private final ProfileRepository profileRepository;
     private final evrent.repository.TripPostRepository postRepository;
     private final SecurityUtils securityUtils;
+    private final evrent.security.ChatAccessGuard chatAccessGuard;
 
     @Override
     @Transactional
-    public TripConversationDTO getOrCreateConversation(UUID postId, UUID userId1, UUID userId2) {
-        TripConversation conversation = conversationRepository.findExisting(postId, userId1, userId2)
-                .orElseGet(() -> {
-                    TripConversation newConv = TripConversation.builder()
-                            .postId(postId)
-                            .participant1Id(userId1)
-                            .participant2Id(userId2)
-                            .build();
-                    return conversationRepository.save(newConv);
-                });
-        return mapToDTO(conversation, securityUtils.currentProfileId());
+    public TripConversationDTO getOrCreateConversation(UUID postId, UUID otherUserId) {
+        UUID me = securityUtils.currentProfileId();
+        if (postId == null || otherUserId == null) {
+            throw new BadRequestException("postId và otherUserId là bắt buộc.");
+        }
+        if (me.equals(otherUserId)) {
+            throw new BadRequestException("Không thể tự nhắn tin với chính mình.");
+        }
+        evrent.entity.TripPost post = postRepository.findById(postId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy bài đăng."));
+        if (!profileRepository.existsById(otherUserId)) {
+            throw new ResourceNotFoundException("Không tìm thấy người dùng.");
+        }
+        // Một cuộc trò chuyện về bài đăng luôn có tác giả bài đăng là một bên.
+        if (!post.getAuthorId().equals(me) && !post.getAuthorId().equals(otherUserId)) {
+            throw new AccessDeniedException("Cuộc trò chuyện phải có tác giả bài đăng tham gia.");
+        }
+
+        TripConversation conversation = conversationRepository.findExisting(postId, me, otherUserId)
+                .orElseGet(() -> conversationRepository.save(TripConversation.builder()
+                        .postId(postId)
+                        .participant1Id(me)
+                        .participant2Id(otherUserId)
+                        .build()));
+        return mapToDTO(conversation, me);
     }
 
     @Override
@@ -58,6 +76,7 @@ public class TripConversationServiceImpl implements TripConversationService {
     @Override
     @Transactional
     public void markAsRead(UUID conversationId) {
+        chatAccessGuard.requireParticipant(conversationId);
         UUID currentUserId = securityUtils.currentProfileId();
         List<TripMessage> unreadMsgs = messageRepository.findByConversationIdAndIsDeletedFalseOrderBySentAtAsc(conversationId).stream()
                 .filter(m -> !m.getSenderId().equals(currentUserId) && !m.getIsRead())

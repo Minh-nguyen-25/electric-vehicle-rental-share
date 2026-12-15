@@ -30,6 +30,7 @@ public class TripMessageServiceImpl implements TripMessageService {
     private final ProfileRepository profileRepository;
     private final SecurityUtils securityUtils;
     private final SimpMessagingTemplate messagingTemplate;
+    private final evrent.security.ChatAccessGuard chatAccessGuard;
 
     @Override
     @Transactional
@@ -37,8 +38,7 @@ public class TripMessageServiceImpl implements TripMessageService {
         UUID senderId = securityUtils.currentProfileId();
         
         // Cập nhật updatedAt cho conversation
-        TripConversation conv = conversationRepository.findById(dto.getConversationId())
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy conversation"));
+        TripConversation conv = chatAccessGuard.requireParticipant(dto.getConversationId());
         conv.setUpdatedAt(LocalDateTime.now());
         conversationRepository.save(conv);
 
@@ -96,7 +96,9 @@ public class TripMessageServiceImpl implements TripMessageService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<TripMessageDTO> getMessages(UUID conversationId) {
+        chatAccessGuard.requireParticipant(conversationId);
         List<TripMessage> msgs = messageRepository.findByConversationIdAndIsDeletedFalseOrderBySentAtAsc(conversationId);
         List<TripMessageDTO> dtos = new ArrayList<>();
         for (TripMessage msg : msgs) {
