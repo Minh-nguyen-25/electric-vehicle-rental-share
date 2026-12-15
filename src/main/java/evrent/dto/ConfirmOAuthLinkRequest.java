@@ -8,10 +8,15 @@ import lombok.NoArgsConstructor;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class ConfirmOAuthLinkRequest {
+public class ConfirmOAuthLinkRequest implements evrent.security.RateLimitAspect.LoginIdentifier {
     @NotBlank(message = "Email không được để trống.")
     private String email;
 
     @NotBlank(message = "Mã xác thực không được để trống.")
     private String code;
+
+    @Override
+    public String loginIdentifier() {
+        return email;
+    }
 }

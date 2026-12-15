@@ -1,5 +1,9 @@
 package evrent.controller;
 
+import evrent.enums.RateLimitType;
+
+import evrent.annotation.RateLimit;
+
 import evrent.dto.response.RentalBookingResponse;
 import evrent.dto.response.RentalResponse;
 import evrent.dto.response.ResponseMapper;
@@ -56,6 +60,7 @@ public class RentalController {
         return ResponseEntity.ok(ApiResponse.success(mapper.rental(rental)));
     }
 
+    @RateLimit(key = "create-rental", limit = 10, periodSeconds = 600, type = RateLimitType.USER)
     @PostMapping
     public ResponseEntity<ApiResponse<RentalBookingResponse>> createRental(
             @Valid @RequestBody CreateRentalRequest request) {

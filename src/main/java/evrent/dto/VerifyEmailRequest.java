@@ -6,7 +6,7 @@ import jakarta.validation.constraints.Pattern;
 import lombok.Data;
 
 @Data
-public class VerifyEmailRequest {
+public class VerifyEmailRequest implements evrent.security.RateLimitAspect.LoginIdentifier {
     @NotBlank
     @Email
     private String email;
@@ -14,4 +14,9 @@ public class VerifyEmailRequest {
     @NotBlank
     @Pattern(regexp = "\\d{6}", message = "Verification code must contain exactly 6 digits")
     private String code;
+
+    @Override
+    public String loginIdentifier() {
+        return email;
+    }
 }

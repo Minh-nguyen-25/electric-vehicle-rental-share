@@ -6,7 +6,7 @@ import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 @Data
-public class RegisterWithPhoneRequest {
+public class RegisterWithPhoneRequest implements evrent.security.RateLimitAspect.LoginIdentifier {
     @NotBlank
     private String fullName;
 
@@ -22,4 +22,9 @@ public class RegisterWithPhoneRequest {
     private String password;
 
     private evrent.enums.Role role;
+
+    @Override
+    public String loginIdentifier() {
+        return email;
+    }
 }

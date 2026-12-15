@@ -1,5 +1,9 @@
 package evrent.controller;
 
+import evrent.enums.RateLimitType;
+
+import evrent.annotation.RateLimit;
+
 import jakarta.validation.Valid;
 
 import evrent.dto.TripConversationDTO;
@@ -34,6 +38,7 @@ public class TripChatController {
     private static final Set<TripMessageType> CLIENT_MESSAGE_TYPES =
             EnumSet.of(TripMessageType.TEXT, TripMessageType.IMAGE, TripMessageType.VIDEO, TripMessageType.LOCATION);
 
+    @RateLimit(key = "chat-upload", limit = 30, periodSeconds = 600, type = RateLimitType.USER)
     @PostMapping("/upload")
     public ResponseEntity<String> uploadMedia(
             @RequestParam("conversationId") UUID conversationId,
@@ -61,6 +66,7 @@ public class TripChatController {
         return ResponseEntity.ok(messageService.getMessages(conversationId));
     }
 
+    @RateLimit(key = "chat-message", limit = 60, periodSeconds = 60, type = RateLimitType.USER)
     @PostMapping("/messages")
     public ResponseEntity<TripMessageDTO> sendMessage(@Valid @RequestBody TripMessageDTO messageDTO) {
         TripMessageType type = messageDTO.getMessageType() != null ? messageDTO.getMessageType() : TripMessageType.TEXT;

@@ -1,5 +1,9 @@
 package evrent.controller;
 
+import evrent.enums.RateLimitType;
+
+import evrent.annotation.RateLimit;
+
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -31,24 +35,29 @@ public class OAuthController {
     @Value("${app.oauth.redirect-uri:http://localhost:5173/auth/callback}")
     private String redirectUri;
 
+    @RateLimit(key = "oauth-login", limit = 20, periodSeconds = 60, type = RateLimitType.IP, failClosed = true)
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<AuthResponse>> loginWithOAuth(@Valid @RequestBody OAuthLoginRequest request) {
         AuthResponse response = authService.loginWithOAuth(request);
         return ResponseEntity.ok(ApiResponse.success(response, "OAuth login succeeded"));
     }
 
+    @RateLimit(key = "oauth-submit-email", limit = 5, periodSeconds = 600, type = RateLimitType.IP, failClosed = true)
     @PostMapping("/submit-email")
     public ResponseEntity<ApiResponse<AuthResponse>> submitOAuthEmail(@Valid @RequestBody SubmitOAuthEmailRequest request) {
         AuthResponse response = authService.submitOAuthEmail(request);
         return ResponseEntity.ok(ApiResponse.success(response, "Đã gửi mã xác thực tới email."));
     }
 
+    @RateLimit(key = "oauth-confirm-link", limit = 10, periodSeconds = 600, type = RateLimitType.IP, failClosed = true)
+    @RateLimit(key = "oauth-confirm-link-account", limit = 6, periodSeconds = 600, type = RateLimitType.EMAIL, failClosed = true)
     @PostMapping("/confirm-link")
     public ResponseEntity<ApiResponse<AuthResponse>> confirmOAuthLink(@Valid @RequestBody ConfirmOAuthLinkRequest request) {
         AuthResponse response = authService.confirmOAuthLink(request);
         return ResponseEntity.ok(ApiResponse.success(response, "Liên kết tài khoản thành công"));
     }
 
+    @RateLimit(key = "oauth-resend-link-otp", limit = 5, periodSeconds = 600, type = RateLimitType.IP, failClosed = true)
     @PostMapping("/resend-link-otp")
     public ResponseEntity<ApiResponse<Void>> resendLinkOtp(@RequestParam String email) {
         authService.resendOAuthLinkOtp(email);

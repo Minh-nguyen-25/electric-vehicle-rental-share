@@ -9,7 +9,7 @@ import lombok.NoArgsConstructor;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class SubmitOAuthEmailRequest {
+public class SubmitOAuthEmailRequest implements evrent.security.RateLimitAspect.LoginIdentifier {
     @NotBlank(message = "Nhà cung cấp không được để trống.")
     private String provider;
 
@@ -19,4 +19,9 @@ public class SubmitOAuthEmailRequest {
     @NotBlank(message = "Email không được để trống.")
     @Email(message = "Địa chỉ email không đúng định dạng.")
     private String email;
+
+    @Override
+    public String loginIdentifier() {
+        return email;
+    }
 }

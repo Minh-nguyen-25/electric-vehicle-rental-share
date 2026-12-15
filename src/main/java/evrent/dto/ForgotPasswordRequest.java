@@ -5,8 +5,13 @@ import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
 
 @Data
-public class ForgotPasswordRequest {
+public class ForgotPasswordRequest implements evrent.security.RateLimitAspect.LoginIdentifier {
     @NotBlank
     @Email
     private String email;
+
+    @Override
+    public String loginIdentifier() {
+        return email;
+    }
 }

@@ -23,6 +23,7 @@ import org.testcontainers.utility.DockerImageName;
 )
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@org.springframework.test.context.TestPropertySource(properties = "app.rate-limit.enabled=false")
 public abstract class AbstractIntegrationTest {
 
     private static final DockerImageName POSTGIS_IMAGE =
