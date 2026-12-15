@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+@lombok.extern.slf4j.Slf4j
 @RestController
 @RequestMapping("/commissions")
 @RequiredArgsConstructor
@@ -86,8 +87,8 @@ public class CommissionController {
                 
                 response.put("payOS", payOSData);
             } catch (Exception e) {
-                // If PayOS fails, fallback to something or just log
-                response.put("payOSError", e.getMessage());
+                log.error("PayOS checkout failed for invoice {}", invoice.getId(), e);
+                response.put("payOSError", "Không tạo được liên kết thanh toán PayOS. Vui lòng thử lại sau.");
             }
         }
 
