@@ -1,5 +1,7 @@
 package evrent.service.impl;
 
+import evrent.domain.CouponRules;
+
 import evrent.dto.ApproveRentalRequest;
 import evrent.domain.RentalPricing;
 import evrent.domain.RentalScheduling;
@@ -44,8 +46,8 @@ public class RentalServiceImpl implements RentalService {
 
     private final RentalRepository rentalRepository;
     private final VehicleRepository vehicleRepository;
-    private final RentalTrackingRepository rentalTrackingRepository;
     private final CouponRepository couponRepository;
+    private final evrent.service.CouponService couponService;
     private final SecurityUtils securityUtils;
     private final evrent.security.RentalAccessGuard rentalAccessGuard;
     private final evrent.service.NotificationService notificationService;
@@ -150,8 +152,9 @@ public class RentalServiceImpl implements RentalService {
         try {
             totalAmount = RentalPricing.baseAmount(vehicle.getHourlyRate(), vehicle.getDailyRate(),
                     request.getStartTime(), request.getEndTime());
-            coupon = findUsableCoupon(request.getCouponCode(), totalAmount);
-            discountAmount = couponDiscount(coupon, totalAmount);
+            coupon = CouponRules.normalizeCode(request.getCouponCode()) == null
+                    ? null : couponService.validateCoupon(request.getCouponCode(), totalAmount);
+            discountAmount = CouponRules.discount(coupon, totalAmount);
             // Atomic: concurrent bookings cannot exceed maxUses. Rolled back with the rental on failure.
             if (coupon != null && couponRepository.tryConsume(coupon.getId()) == 0) {
                 throw new BadRequestException("Mã giảm giá đã hết lượt sử dụng.");
@@ -174,7 +177,7 @@ public class RentalServiceImpl implements RentalService {
                 .returnLocation(request.getReturnLocation())
                 .totalAmount(finalAmount)
                 .depositAmount(depositAmount)
-                .couponCode(normalizeCouponCode(request.getCouponCode()))
+                .couponCode(CouponRules.normalizeCode(request.getCouponCode()))
                 .discountAmount(discountAmount)
                 .couponCounted(coupon != null)
                 .status(RentalStatus.PENDING_APPROVAL)
@@ -259,39 +262,6 @@ public class RentalServiceImpl implements RentalService {
     }
 
     @Override
-    public RentalTracking recordTrackingData(UUID rentalId, Double lat, Double lng, Double speed, Integer batteryPercent) {
-        Rental rental = getRentalById(rentalId);
-        rentalAccessGuard.requireManager(rental);
-
-        RentalTracking tracking = RentalTracking.builder()
-                .rentalId(rentalId)
-                .vehicleId(rental.getVehicleId())
-                .lat(lat)
-                .lng(lng)
-                .speedKmh(speed)
-                .batteryPercent(batteryPercent)
-                .recordedAt(LocalDateTime.now())
-                .build();
-
-        vehicleRepository.findById(rental.getVehicleId()).ifPresent(vehicle -> {
-            vehicle.setCurrentLat(lat);
-            vehicle.setCurrentLng(lng);
-            vehicle.setCurrentLocationUpdatedAt(LocalDateTime.now());
-            vehicleRepository.save(vehicle);
-        });
-
-        return rentalTrackingRepository.save(tracking);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<RentalTracking> getTrackingByRentalId(UUID rentalId) {
-        Rental rental = getRentalById(rentalId);
-        rentalAccessGuard.requireViewer(rental);
-        return rentalTrackingRepository.findByRentalIdOrderByRecordedAtDesc(rentalId);
-    }
-
-    @Override
     @Transactional(readOnly = true)
     public List<BookedSlot> getBookedSlots(UUID vehicleId) {
         Vehicle vehicle = vehicleRepository.findById(vehicleId).orElse(null);
@@ -328,43 +298,6 @@ public class RentalServiceImpl implements RentalService {
                 throw new ConflictException("Khoảng thời gian này đã bị trùng lịch hoặc vi phạm thời gian chuẩn bị xe (" + gapMinutes + " phút). Vui lòng chọn khung giờ khác.");
             }
         }
-    }
-
-    /** Coupon for a new booking: must be active, in its validity window, above minAmount and have uses left. */
-    private Coupon findUsableCoupon(String couponCode, long orderAmount) {
-        String normalizedCode = normalizeCouponCode(couponCode);
-        if (normalizedCode == null) {
-            return null;
-        }
-        Coupon coupon = couponRepository.findByCodeAndIsActiveTrue(normalizedCode)
-                .orElseThrow(() -> new ResourceNotFoundException("Active coupon not found with code: " + normalizedCode));
-        LocalDateTime now = LocalDateTime.now();
-        if (coupon.getValidFrom() != null && now.isBefore(coupon.getValidFrom())) {
-            throw new BadRequestException("Mã giảm giá chưa được kích hoạt.");
-        }
-        if (coupon.getValidUntil() != null && now.isAfter(coupon.getValidUntil())) {
-            throw new BadRequestException("Mã giảm giá đã hết hạn.");
-        }
-        if (coupon.getMinAmount() != null && orderAmount < coupon.getMinAmount()) {
-            throw new BadRequestException("Số tiền đơn hàng chưa đạt yêu cầu tối thiểu: " + coupon.getMinAmount());
-        }
-        if (coupon.getMaxUses() != null && coupon.getMaxUses() > 0 && coupon.getUsedCount() >= coupon.getMaxUses()) {
-            throw new BadRequestException("Mã giảm giá đã hết lượt sử dụng.");
-        }
-        return coupon;
-    }
-
-    private long couponDiscount(Coupon coupon, long orderAmount) {
-        if (coupon == null) {
-            return 0L;
-        }
-        long discount = coupon.getDiscountType() == DiscountType.PERCENT
-                ? RentalPricing.percentOf(orderAmount, coupon.getDiscountValue())
-                : Math.round(coupon.getDiscountValue());
-        if (coupon.getMaxDiscount() != null && coupon.getMaxDiscount() > 0) {
-            discount = Math.min(discount, coupon.getMaxDiscount());
-        }
-        return Math.max(0L, Math.min(discount, orderAmount));
     }
 
     @Override
@@ -452,7 +385,7 @@ public class RentalServiceImpl implements RentalService {
         // The coupon was validated and its use counted at booking time; only re-apply its terms.
         Coupon bookedCoupon = rental.getCouponCode() == null ? null
                 : couponRepository.findByCode(rental.getCouponCode()).orElse(null);
-        long discountAmount = couponDiscount(bookedCoupon, totalAmount);
+        long discountAmount = CouponRules.discount(bookedCoupon, totalAmount);
         long finalAmount = Math.max(0L, totalAmount - discountAmount);
 
         rental.setTotalAmount(finalAmount);
@@ -536,12 +469,4 @@ public class RentalServiceImpl implements RentalService {
         
         return rental;
     }
-
-    private String normalizeCouponCode(String couponCode) {
-        if (couponCode == null || couponCode.isBlank()) {
-            return null;
-        }
-        return couponCode.trim().toUpperCase(Locale.ROOT);
-    }
-
 }

@@ -32,6 +32,7 @@ import java.util.UUID;
 public class RentalController {
 
     private final RentalService rentalService;
+    private final evrent.service.RentalTrackingService rentalTrackingService;
     private final ResponseMapper mapper;
 
     @GetMapping
@@ -117,13 +118,13 @@ public class RentalController {
             @RequestParam Double lng,
             @RequestParam(required = false, defaultValue = "35.0") Double speed,
             @RequestParam(required = false, defaultValue = "85") Integer batteryPercent) {
-        RentalTracking tracking = rentalService.recordTrackingData(id, lat, lng, speed, batteryPercent);
+        RentalTracking tracking = rentalTrackingService.recordTrackingData(id, lat, lng, speed, batteryPercent);
         return ResponseEntity.ok(ApiResponse.success(tracking, "Tracking recorded"));
     }
 
     @GetMapping("/{id}/tracking")
     public ResponseEntity<ApiResponse<List<RentalTracking>>> getRentalTracking(@PathVariable UUID id) {
-        List<RentalTracking> tracking = rentalService.getTrackingByRentalId(id);
+        List<RentalTracking> tracking = rentalTrackingService.getTrackingByRentalId(id);
         return ResponseEntity.ok(ApiResponse.success(tracking));
     }
 

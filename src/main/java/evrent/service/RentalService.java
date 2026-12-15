@@ -6,7 +6,6 @@ import evrent.dto.UpdateRentalRequest;
 import evrent.dto.CancelRentalRequest;
 import evrent.entity.Payment;
 import evrent.entity.Rental;
-import evrent.entity.RentalTracking;
 import evrent.enums.RentalStatus;
 
 import java.util.List;
@@ -28,9 +27,6 @@ public interface RentalService {
     Rental cancelRental(UUID id, CancelRentalRequest request);
     Rental returnVehicle(UUID rentalId);
     
-    // Telemetry and Tracking
-    RentalTracking recordTrackingData(UUID rentalId, Double lat, Double lng, Double speed, Integer batteryPercent);
-    List<RentalTracking> getTrackingByRentalId(UUID rentalId);
     List<BookedSlot> getBookedSlots(UUID vehicleId);
 
     record RentalBookingResult(Rental rental, Payment payment) {}

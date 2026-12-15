@@ -18,7 +18,7 @@ import java.util.List;
 public class MockTelemetryService {
 
     private final RentalRepository rentalRepository;
-    private final RentalService rentalService;
+    private final RentalTrackingService rentalTrackingService;
     private final LocationTrackingService locationTrackingService;
 
     // Toạ độ giả lập GeoJSON (lon, lat) từ bạn cung cấp
@@ -101,7 +101,7 @@ public class MockTelemetryService {
             double lat = ROUTE[currentIndex][1];
             
             // Gọi RentalService để record data xuống DB
-            rentalService.recordTrackingData(rental.getId(), lat, lng, 40.0, 95);
+            rentalTrackingService.recordTrackingData(rental.getId(), lat, lng, 40.0, 95);
             
             // Gọi LocationTrackingService để đẩy lên Redis -> WebSocket
             evrent.dto.LocationTrackingRequest trackReq = new evrent.dto.LocationTrackingRequest();

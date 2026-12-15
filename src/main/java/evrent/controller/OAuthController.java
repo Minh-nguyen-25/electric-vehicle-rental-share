@@ -13,7 +13,7 @@ import evrent.dto.AuthResponse;
 import evrent.dto.ConfirmOAuthLinkRequest;
 import evrent.dto.OAuthLoginRequest;
 import evrent.dto.SubmitOAuthEmailRequest;
-import evrent.service.AuthService;
+import evrent.service.OAuthLoginService;
 import org.springframework.beans.factory.annotation.Value;
 
 import java.util.HashMap;
@@ -24,7 +24,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class OAuthController {
 
-    private final AuthService authService;
+    private final OAuthLoginService authService;
 
     @Value("${app.oauth.google.client-id:}")
     private String googleClientId;

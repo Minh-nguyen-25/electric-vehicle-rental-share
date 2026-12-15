@@ -1,5 +1,7 @@
 package evrent.service.impl;
 
+import evrent.domain.CouponRules;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,25 +33,30 @@ public class CouponServiceImpl implements CouponService {
     @Override
     @Transactional(readOnly = true)
     public List<Coupon> getAvailableCoupons(Long orderAmount) {
-        Long amount = orderAmount != null ? orderAmount : 0L;
+        long amount = orderAmount != null ? orderAmount : 0L;
+        LocalDateTime now = LocalDateTime.now();
         return couponRepository.findAll().stream()
                 .filter(coupon -> Boolean.TRUE.equals(coupon.getIsActive()))
-                .filter(coupon -> isCouponApplicable(coupon, amount))
+                .filter(coupon -> CouponRules.isUsable(coupon, amount, now))
                 .toList();
     }
 
     @Override
     @Transactional(readOnly = true)
     public Coupon getCouponByCode(String code) {
-        return couponRepository.findByCodeAndIsActiveTrue(code)
-                .orElseThrow(() -> new ResourceNotFoundException("Active coupon not found with code: " + code));
+        String normalized = CouponRules.normalizeCode(code);
+        if (normalized == null) {
+            throw new BadRequestException("Mã giảm giá không được để trống.");
+        }
+        return couponRepository.findByCodeAndIsActiveTrue(normalized)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy mã giảm giá đang hoạt động: " + normalized));
     }
 
     @Override
     public Coupon createCoupon(CreateCouponRequest request) {
         securityUtils.requireVerifiedOwnerOrAdmin();
         Coupon coupon = Coupon.builder()
-                .code(request.getCode().toUpperCase().trim())
+                .code(CouponRules.normalizeCode(request.getCode()))
                 .description(request.getDescription())
                 .discountType(request.getDiscountType())
                 .discountValue(request.getDiscountValue())
@@ -69,36 +76,10 @@ public class CouponServiceImpl implements CouponService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Coupon validateCoupon(String code, Long orderAmount) {
         Coupon coupon = getCouponByCode(code);
-        Long amount = orderAmount != null ? orderAmount : 0L;
-        if (!isCouponApplicable(coupon, amount)) {
-            validateCouponOrThrow(coupon, amount);
-        }
+        CouponRules.requireUsable(coupon, orderAmount != null ? orderAmount : 0L, LocalDateTime.now());
         return coupon;
-    }
-
-    private boolean isCouponApplicable(Coupon coupon, Long orderAmount) {
-        LocalDateTime now = LocalDateTime.now();
-        return (coupon.getValidFrom() == null || !now.isBefore(coupon.getValidFrom()))
-                && (coupon.getValidUntil() == null || !now.isAfter(coupon.getValidUntil()))
-                && (coupon.getMinAmount() == null || orderAmount >= coupon.getMinAmount())
-                && (coupon.getMaxUses() == null || coupon.getMaxUses() <= 0 || coupon.getUsedCount() < coupon.getMaxUses());
-    }
-
-    private void validateCouponOrThrow(Coupon coupon, Long orderAmount) {
-        LocalDateTime now = LocalDateTime.now();
-        if (coupon.getValidFrom() != null && now.isBefore(coupon.getValidFrom())) {
-            throw new BadRequestException("Mã giảm giá chưa được kích hoạt.");
-        }
-        if (coupon.getValidUntil() != null && now.isAfter(coupon.getValidUntil())) {
-            throw new BadRequestException("Mã giảm giá đã hết hạn.");
-        }
-        if (coupon.getMinAmount() != null && orderAmount < coupon.getMinAmount()) {
-            throw new BadRequestException("Số tiền đơn hàng chưa đạt yêu cầu tối thiểu: " + coupon.getMinAmount());
-        }
-        if (coupon.getMaxUses() != null && coupon.getMaxUses() > 0 && coupon.getUsedCount() >= coupon.getMaxUses()) {
-            throw new BadRequestException("Mã giảm giá đã hết lượt sử dụng.");
-        }
     }
 }

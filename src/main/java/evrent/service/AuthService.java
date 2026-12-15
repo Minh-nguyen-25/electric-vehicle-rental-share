@@ -9,10 +9,6 @@ public interface AuthService {
     void forgotPassword(ForgotPasswordRequest request);
     void resetPassword(ResetPasswordRequest request);
     AuthResponse changePassword(ChangePasswordRequest request);
-    AuthResponse loginWithOAuth(OAuthLoginRequest request);
-    AuthResponse submitOAuthEmail(SubmitOAuthEmailRequest request);
-    AuthResponse confirmOAuthLink(ConfirmOAuthLinkRequest request);
-    void resendOAuthLinkOtp(String email);
     void resendOtp(ResendOtpRequest request);
 
     AuthResponse refresh(String refreshToken);
