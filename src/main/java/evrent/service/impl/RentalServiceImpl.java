@@ -2,6 +2,9 @@ package evrent.service.impl;
 
 import evrent.dto.ApproveRentalRequest;
 import evrent.domain.RentalPricing;
+import evrent.domain.RentalScheduling;
+import evrent.exception.ConflictException;
+import org.springframework.dao.DataIntegrityViolationException;
 import evrent.domain.RentalStateMachine;
 import evrent.exception.BadRequestException;
 import evrent.security.SecurityUtils;
@@ -35,6 +38,9 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @Transactional
 public class RentalServiceImpl implements RentalService {
+
+    private static final String SLOT_TAKEN_MESSAGE =
+            "Khoảng thời gian này đã bị trùng lịch với đơn khác hoặc có người vừa giữ chỗ trước bạn. Vui lòng chọn khung giờ khác.";
 
     private final RentalRepository rentalRepository;
     private final VehicleRepository vehicleRepository;
@@ -105,7 +111,7 @@ public class RentalServiceImpl implements RentalService {
         Vehicle vehicle = vehicleRepository.findById(request.getVehicleId())
                 .orElseThrow(() -> new ResourceNotFoundException("Vehicle not found with id: " + request.getVehicleId()));
 
-        long gapMinutes = vehicle.getVehicleType() == evrent.enums.VehicleType.CAR ? 120L : 30L;
+        long gapMinutes = RentalScheduling.bufferMinutes(vehicle.getVehicleType());
         UUID reservationId = UUID.randomUUID();
 
         // 1. Kiểm tra va chạm khung giờ và chiếm slot NGUYÊN TỬ trên Redis bằng Lua Script
@@ -117,7 +123,7 @@ public class RentalServiceImpl implements RentalService {
                 gapMinutes
         );
         if (!reserved) {
-            throw new BadRequestException("Khoảng thời gian này đã bị trùng lịch với đơn khác hoặc có người vừa giữ chỗ trước bạn. Vui lòng chọn khung giờ khác.");
+            throw new ConflictException(SLOT_TAKEN_MESSAGE);
         }
 
         // 2. Validate DB làm tầng bảo vệ bổ sung
@@ -163,16 +169,21 @@ public class RentalServiceImpl implements RentalService {
                 .couponCode(normalizeCouponCode(request.getCouponCode()))
                 .discountAmount(discountAmount)
                 .status(RentalStatus.PENDING_APPROVAL)
+                .bufferMinutes((int) gapMinutes)
                 .notes(request.getNotes())
                 .build();
 
         try {
-            rental = rentalRepository.save(rental);
-            vehicleSlotReservationService.confirmSlot(vehicle.getId(), reservationId, rental.getId(), request.getStartTime(), request.getEndTime(), gapMinutes);
-        } catch (Exception ex) {
+            // saveAndFlush: the ex_rentals_no_overlap constraint (V4) fires here, not at commit.
+            rental = rentalRepository.saveAndFlush(rental);
+        } catch (DataIntegrityViolationException ex) {
+            vehicleSlotReservationService.releaseSlot(vehicle.getId(), reservationId);
+            throw new ConflictException(SLOT_TAKEN_MESSAGE);
+        } catch (RuntimeException ex) {
             vehicleSlotReservationService.releaseSlot(vehicle.getId(), reservationId);
             throw ex;
         }
+        vehicleSlotReservationService.confirmSlot(vehicle.getId(), reservationId, rental.getId(), request.getStartTime(), request.getEndTime(), gapMinutes);
 
         return new RentalBookingResult(rental, null);
     }
@@ -273,12 +284,10 @@ public class RentalServiceImpl implements RentalService {
     public List<BookedSlot> getBookedSlots(UUID vehicleId) {
         Vehicle vehicle = vehicleRepository.findById(vehicleId).orElse(null);
         if (vehicle == null) return List.of();
-        long gapMinutes = vehicle.getVehicleType() == evrent.enums.VehicleType.CAR ? 120 : 30;
+        long gapMinutes = RentalScheduling.bufferMinutes(vehicle.getVehicleType());
 
         List<Rental> activeRentals = rentalRepository.findByVehicleIdAndStatusIn(
-                vehicleId,
-                List.of(RentalStatus.AWAITING_PAYMENT, RentalStatus.PENDING_APPROVAL, RentalStatus.APPROVED, RentalStatus.ACTIVE)
-        );
+                vehicleId, RentalScheduling.SLOT_HOLDING_STATUSES);
 
         return activeRentals.stream().map(r -> new BookedSlot(
                 r.getStartTime().minusMinutes(gapMinutes),
@@ -291,12 +300,10 @@ public class RentalServiceImpl implements RentalService {
             throw new BadRequestException("Xe đang trong thời gian bảo trì, không thể thuê.");
         }
 
-        long gapMinutes = vehicle.getVehicleType() == evrent.enums.VehicleType.CAR ? 120 : 30;
+        long gapMinutes = RentalScheduling.bufferMinutes(vehicle.getVehicleType());
 
         List<Rental> activeRentals = rentalRepository.findByVehicleIdAndStatusIn(
-                vehicle.getId(),
-                List.of(RentalStatus.AWAITING_PAYMENT, RentalStatus.PENDING_APPROVAL, RentalStatus.APPROVED, RentalStatus.ACTIVE)
-        );
+                vehicle.getId(), RentalScheduling.SLOT_HOLDING_STATUSES);
 
         for (Rental r : activeRentals) {
             if (excludeRentalId != null && excludeRentalId.equals(r.getId())) {
@@ -306,7 +313,7 @@ public class RentalServiceImpl implements RentalService {
             LocalDateTime requiredEnd = r.getEndTime().plusMinutes(gapMinutes);
 
             if (startTime.isBefore(requiredEnd) && endTime.isAfter(requiredStart)) {
-                throw new BadRequestException("Khoảng thời gian này đã bị trùng lịch hoặc vi phạm thời gian chuẩn bị xe (" + gapMinutes + " phút). Vui lòng chọn khung giờ khác.");
+                throw new ConflictException("Khoảng thời gian này đã bị trùng lịch hoặc vi phạm thời gian chuẩn bị xe (" + gapMinutes + " phút). Vui lòng chọn khung giờ khác.");
             }
         }
     }
@@ -432,8 +439,16 @@ public class RentalServiceImpl implements RentalService {
         if (rental.getStatus() == RentalStatus.PENDING_APPROVAL || rental.getStatus() == RentalStatus.AWAITING_PAYMENT) {
             rental.setDepositAmount(RentalPricing.deposit(finalAmount));
         }
-        
-        return rentalRepository.save(rental);
+
+        try {
+            rental = rentalRepository.saveAndFlush(rental);
+        } catch (DataIntegrityViolationException ex) {
+            throw new ConflictException(SLOT_TAKEN_MESSAGE);
+        }
+        // Keep the Redis fast path in step with the new times.
+        vehicleSlotReservationService.confirmSlot(rental.getVehicleId(), rental.getId(), rental.getId(),
+                rental.getStartTime(), rental.getEndTime(), rental.getBufferMinutes());
+        return rental;
     }
 
     @Override

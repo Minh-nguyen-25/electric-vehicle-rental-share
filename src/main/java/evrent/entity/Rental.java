@@ -48,6 +48,14 @@ public class Rental {
     @Column(name = "end_time", nullable = false)
     private LocalDateTime endTime;
 
+    /** Preparation buffer (minutes) blocked after end_time; see RentalScheduling and V4. */
+    @Column(name = "buffer_minutes", nullable = false)
+    private Integer bufferMinutes;
+
+    /** When the rental entered AWAITING_PAYMENT; payment timeout counts from here. */
+    @Column(name = "awaiting_payment_since")
+    private LocalDateTime awaitingPaymentSince;
+
     @Column(name = "actual_return_time")
     private LocalDateTime actualReturnTime;
 
@@ -98,6 +106,7 @@ public class Rental {
         if (totalAmount == null) totalAmount = 0L;
         if (depositAmount == null) depositAmount = 0L;
         if (discountAmount == null) discountAmount = 0L;
+        if (bufferMinutes == null) bufferMinutes = 0;
     }
 
     @PreUpdate

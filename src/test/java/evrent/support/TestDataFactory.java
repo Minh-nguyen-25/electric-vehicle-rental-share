@@ -73,6 +73,7 @@ public class TestDataFactory {
                 .depositAmount(100_000L)
                 .discountAmount(0L)
                 .status(status)
+                .bufferMinutes(evrent.domain.RentalScheduling.bufferMinutes(vehicle.getVehicleType()))
                 .build();
         return rentalRepository.save(rental);
     }

@@ -121,6 +121,7 @@ public class PaymentServiceImpl implements PaymentService {
             if (rental.getStatus() != RentalStatus.AWAITING_PAYMENT) {
                 RentalStateMachine.assertTransition(rental.getStatus(), RentalStatus.AWAITING_PAYMENT);
                 rental.setStatus(RentalStatus.AWAITING_PAYMENT);
+                rental.setAwaitingPaymentSince(LocalDateTime.now());
             }
         } else if (method == PaymentMethod.CASH) {
             // Tiền mặt: đơn giữ nguyên trạng thái, chủ xe xác nhận khi giao xe (POST /payments/{id}/confirm).
