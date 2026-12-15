@@ -10,7 +10,7 @@ Ngày: 2026-12-15 · Branch: `audit-fixes` · Nguồn: kết quả rà soát to�
 - Mọi thay đổi phá vỡ client (đổi response, đổi endpoint) ghi vào mục "Breaking changes" cuối file.
 - Cổng chất lượng mỗi phase: `./mvnw -B verify` xanh **trên máy/CI có Docker** (máy hiện tại không có Docker nên test Testcontainers chưa chạy được → xem P0-1).
 
-> **Trạng thái (2026-12-15):** P0–P6 đã xong. P4 áp dụng phương án khuyến nghị của D4, D5, D7. Migration đã dùng: V3 (device key), V4 (EXCLUDE chống đặt trùng), V5 (coupon_counted, trip_posts.version), V6 (token_version, refresh_tokens), V7 (owner_applications, audit_logs), V8 (index), V9 (shedlock), V10 (sequence orderCode). D1 = DB, D2 = theo `RentalPricing`, D3 = admin duyệt OWNER đã chốt. Test tích hợp chạy không cần Docker: `tools/it-local.sh` (225 test).
+> **Trạng thái (2026-12-15):** P0–P7 đã xong. P4 áp dụng phương án khuyến nghị của D4, D5, D7. Migration đã dùng: V3 (device key), V4 (EXCLUDE chống đặt trùng), V5 (coupon_counted, trip_posts.version), V6 (token_version, refresh_tokens), V7 (owner_applications, audit_logs), V8 (index), V9 (shedlock), V10 (sequence orderCode). D1 = DB, D2 = theo `RentalPricing`, D3 = admin duyệt OWNER đã chốt. Test tích hợp chạy không cần Docker: `tools/it-local.sh` (244 test, `./mvnw verify` có cổng JaCoCo).
 
 ## 1. Quyết định cần bạn chốt trước khi làm (chặn phase tương ứng)
 
@@ -179,6 +179,14 @@ Thứ tự: P0 → P1 → P2 → P3 → P4 → P5 → P6 → P7. P1 và P2 có t
 - Bổ sung test còn thiếu: `VehicleSlotReservation`, `TripBooking`, chat/WebSocket, coupon, upload, rate limit, JWT; test hợp đồng JSON.
 - Thêm Checkstyle/Spotless + `-Werror` cho cảnh báo phổ biến; JaCoCo, ngưỡng 60% cho package `service`, `security`, `domain`.
 - CI: cache Docker image, chạy `verify` trên PR, thêm bước OWASP dependency-check hoặc `mvn versions` định kỳ.
+
+**Kết quả P7 (khác kế hoạch ở các điểm sau):**
+- Tách: OAuth ra `OAuthLoginServiceImpl` (AuthServiceImpl 643 → 288 dòng), tracking ra `RentalTrackingServiceImpl`; dùng chung `AuthTokenIssuer`, `RentalAccessGuard`, `CouponRules` (trước đây kiểm tra coupon bị lặp ở hai nơi). Logic checkout PayOS chuyển từ controller vào `CommissionCheckoutService`.
+- Open-in-view đã tắt: `ResponseMapper` nạp profile/xe theo id, theo lô. Các service Trip/Admin/Commission/Notification/Report có `@Transactional` mức class.
+- Không thêm Checkstyle/Spotless: thay bằng `-Xlint:all` + `failOnWarning` (đã sửa hết 36 cảnh báo), import được sắp xếp và dọn bằng script một lần.
+- CI không cache Docker image (Testcontainers kéo image nhanh trên runner); thay OWASP dependency-check (cần NVD API key) bằng Dependabot hằng tuần. ESLint frontend chưa có file cấu hình nên CI chỉ build.
+- Coverage hiện tại: service 65%, service.impl 64%, security 81%, domain 98%.
+- Lỗi thật phát hiện khi viết test: hóa đơn hoa hồng không tồn tại/không thuộc mình trả 500; số điện thoại chủ xe lộ công khai qua `/vehicles`; API thông báo trả kèm toàn bộ hồ sơ người nhận; duyệt/hủy chuyến của người khác trả 400 thay vì 403; đánh giá được tạo cho đơn chưa hoàn thành; validate coupon phân biệt chữ hoa/thường.
 
 ## 3. Ma trận phát hiện → task
 
