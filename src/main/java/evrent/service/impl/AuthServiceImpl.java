@@ -49,7 +49,10 @@ public class AuthServiceImpl implements AuthService {
     private static final long PASSWORD_RESET_TTL_SECONDS = 900; // 15 phút
     private static final int OAUTH_LINK_MAX_ATTEMPTS = 5;
 
+    private static final String BAD_CREDENTIALS = "Sai email/số điện thoại hoặc mật khẩu. Vui lòng kiểm tra lại.";
+
     private final ProfileRepository profileRepository;
+    private final evrent.security.LoginAttemptService loginAttemptService;
     private final UserProviderRepository userProviderRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
@@ -103,13 +106,21 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional(readOnly = true)
     public AuthResponse login(LoginRequest request) {
-        Profile profile = profileRepository.findByEmail(normalizeEmail(request.getUsername()))
-                .or(() -> profileRepository.findByPhone(request.getUsername()))
-                .orElseThrow(() -> new BadRequestException("Sai email/số điện thoại hoặc mật khẩu. Vui lòng kiểm tra lại."));
+        java.util.Optional<Profile> found = profileRepository.findByEmail(normalizeEmail(request.getUsername()))
+                .or(() -> profileRepository.findByPhone(request.getUsername()));
+        if (found.isEmpty()) {
+            // Same bcrypt cost as a real check, so response time does not reveal which accounts exist.
+            passwordEncoder.matches(request.getPassword(), dummyPasswordHash());
+            throw new BadRequestException(BAD_CREDENTIALS);
+        }
+        Profile profile = found.get();
+        loginAttemptService.ensureNotLocked(profile.getId());
 
         if (profile.getPasswordHash() == null || !passwordEncoder.matches(request.getPassword(), profile.getPasswordHash())) {
-            throw new BadRequestException("Sai email/số điện thoại hoặc mật khẩu. Vui lòng kiểm tra lại.");
+            loginAttemptService.recordFailure(profile.getId());
+            throw new BadRequestException(BAD_CREDENTIALS);
         }
+        loginAttemptService.reset(profile.getId());
         if (!Boolean.TRUE.equals(profile.getEmailVerified())) {
             throw new BadRequestException("Email chưa được xác thực. Vui lòng kiểm tra hộp thư và nhập mã OTP.");
         }
@@ -201,6 +212,7 @@ public class AuthServiceImpl implements AuthService {
                 .orElseThrow(() -> new BadRequestException("Mã đặt lại mật khẩu không hợp lệ hoặc đã hết hạn."));
 
         profile.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        loginAttemptService.reset(profile.getId());
         profile.setAuthProvider(profile.getAuthProvider() == null ? "LOCAL" : profile.getAuthProvider());
         profileRepository.save(profile);
     }
@@ -560,6 +572,18 @@ public class AuthServiceImpl implements AuthService {
                 .expiresInDays(JWT_EXPIRES_IN_DAYS)
                 .profile(evrent.dto.response.ProfileResponse.from(profile))
                 .build();
+    }
+
+    /** Hash of a random secret with the live encoder settings; only used to equalize login timing. */
+    private volatile String dummyPasswordHash;
+
+    private String dummyPasswordHash() {
+        String hash = dummyPasswordHash;
+        if (hash == null) {
+            hash = passwordEncoder.encode(UUID.randomUUID().toString());
+            dummyPasswordHash = hash;
+        }
+        return hash;
     }
 
     private String normalizeEmail(String email) {
