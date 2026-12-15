@@ -533,3 +533,14 @@ export async function refreshIfExpiringSoon(marginSeconds = 60) {
     await refreshSession();
   }
 }
+
+// ─── OWNER APPLICATIONS (D3: admin duyệt chủ xe) ─────────────
+export const applyOwnerApi = (data) =>
+  apiCall('/owner-applications', { method: 'POST', body: JSON.stringify(data) });
+export const getMyOwnerApplicationsApi = () => apiCall('/owner-applications/me');
+export const getAdminOwnerApplicationsApi = (status) =>
+  apiCall(`/admin/owner-applications${status ? `?status=${status}` : ''}`);
+export const approveOwnerApplicationApi = (id, note) =>
+  apiCall(`/admin/owner-applications/${id}/approve`, { method: 'POST', body: JSON.stringify({ note: note || null }) });
+export const rejectOwnerApplicationApi = (id, note) =>
+  apiCall(`/admin/owner-applications/${id}/reject`, { method: 'POST', body: JSON.stringify({ note }) });

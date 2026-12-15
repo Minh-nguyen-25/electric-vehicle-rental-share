@@ -19,6 +19,7 @@ import java.util.UUID;
 public class ProfileServiceImpl implements ProfileService {
 
     private final ProfileRepository profileRepository;
+    private final evrent.service.AuditService auditService;
     private final evrent.security.RefreshTokenService refreshTokenService;
     private final SecurityUtils securityUtils;
 
@@ -46,7 +47,9 @@ public class ProfileServiceImpl implements ProfileService {
         // an admin editing another account may set them directly.
         boolean adminEditingOther = securityUtils.isAdmin() && !id.equals(securityUtils.currentProfileId());
         if (request.getPhone() != null && !request.getPhone().equals(profile.getPhone())) {
-            if (!adminEditingOther) {
+            if (adminEditingOther) {
+                auditService.record("PHONE_CHANGED_BY_ADMIN", "PROFILE", id, null);
+            } else {
                 throw new evrent.exception.BadRequestException("Đổi số điện thoại cần xác nhận mã OTP qua chức năng đổi thông tin liên hệ.");
             }
             if (profileRepository.existsByPhoneAndIdNot(request.getPhone(), id)) {
@@ -55,7 +58,9 @@ public class ProfileServiceImpl implements ProfileService {
             profile.setPhone(request.getPhone());
         }
         if (request.getEmail() != null && !request.getEmail().equalsIgnoreCase(String.valueOf(profile.getEmail()))) {
-            if (!adminEditingOther) {
+            if (adminEditingOther) {
+                auditService.record("EMAIL_CHANGED_BY_ADMIN", "PROFILE", id, null);
+            } else {
                 throw new evrent.exception.BadRequestException("Đổi email cần xác nhận mã OTP gửi tới email mới.");
             }
             if (profileRepository.existsByEmailAndIdNot(request.getEmail(), id)) {
@@ -67,6 +72,7 @@ public class ProfileServiceImpl implements ProfileService {
             if (!securityUtils.isAdmin()) {
                 throw new org.springframework.security.access.AccessDeniedException("Chỉ quản trị viên mới có quyền thay đổi vai trò tài khoản.");
             }
+            auditService.record("ROLE_CHANGED", "PROFILE", id, profile.getRole() + " -> " + request.getRole());
             profile.setRole(request.getRole());
             refreshTokenService.revokeAllSessions(profile);
         }
@@ -83,6 +89,7 @@ public class ProfileServiceImpl implements ProfileService {
             if (!securityUtils.isAdmin()) {
                 throw new org.springframework.security.access.AccessDeniedException("Chỉ quản trị viên mới có quyền thay đổi trạng thái xác minh.");
             }
+            auditService.record("VERIFICATION_CHANGED", "PROFILE", id, "isVerified=" + request.getIsVerified());
             profile.setIsVerified(request.getIsVerified());
         }
         if (request.getCccdFrontPath() != null) profile.setCccdFrontPath(request.getCccdFrontPath());

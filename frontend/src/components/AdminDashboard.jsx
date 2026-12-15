@@ -12,7 +12,10 @@ import {
   updateReportApi,
   generateCommissionsApi,
   markCommissionPaidApi,
-  getOwnerRevenuesApi
+  getOwnerRevenuesApi,
+  getAdminOwnerApplicationsApi,
+  approveOwnerApplicationApi,
+  rejectOwnerApplicationApi
 } from '../services/api';
 
 const TABS = [
@@ -20,6 +23,7 @@ const TABS = [
   { key: 'revenue', label: 'Doanh thu', icon: DollarSign },
   { key: 'low-rated', label: 'Đánh giá thấp', icon: Star },
   { key: 'reports', label: 'Báo cáo', icon: AlertTriangle },
+  { key: 'owner-applications', label: 'Duyệt chủ xe', icon: Users },
 ];
 
 export default function AdminDashboard() {
@@ -36,16 +40,46 @@ export default function AdminDashboard() {
   const [error, setError] = useState('');
   const [banModal, setBanModal] = useState({ show: false, userId: null, userName: '' });
   const [banReason, setBanReason] = useState('');
+  const [ownerApplications, setOwnerApplications] = useState([]);
 
   useEffect(() => {
     if (activeTab === 'overview') loadStats();
     else if (activeTab === 'low-rated') loadLowRated();
     else if (activeTab === 'reports') loadReports();
+    else if (activeTab === 'owner-applications') loadOwnerApplications();
     else if (activeTab === 'revenue') {
       loadRevenues();
       loadStats(); // also load stats for total revenue
     }
   }, [activeTab, month, year]);
+
+  const loadOwnerApplications = async () => {
+    setLoading(true);
+    try {
+      const res = await getAdminOwnerApplicationsApi('PENDING');
+      setOwnerApplications(res?.data || []);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const decideOwnerApplication = async (app, approve) => {
+    try {
+      if (approve) {
+        if (!window.confirm(`Duyệt "${app.companyName}" thành chủ xe?`)) return;
+        await approveOwnerApplicationApi(app.id);
+      } else {
+        const note = window.prompt('Lý do từ chối:');
+        if (!note) return;
+        await rejectOwnerApplicationApi(app.id, note);
+      }
+      loadOwnerApplications();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
 
   const loadStats = async () => {
     setLoading(true);
@@ -406,6 +440,43 @@ export default function AdminDashboard() {
       )}
 
       {/* Revenue Tab */}
+      {activeTab === 'owner-applications' && !loading && (
+        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+          <div className="px-5 py-4 border-b border-gray-100">
+            <h2 className="font-semibold text-gray-900">Hồ sơ chờ duyệt ({ownerApplications.length})</h2>
+          </div>
+          {ownerApplications.length === 0 ? (
+            <p className="px-5 py-8 text-center text-sm text-gray-500">Không có hồ sơ nào đang chờ.</p>
+          ) : (
+            <table className="w-full text-sm">
+              <thead className="bg-gray-50 text-gray-500">
+                <tr>
+                  <th className="px-5 py-3 text-left">Người nộp</th>
+                  <th className="px-5 py-3 text-left">Hộ kinh doanh</th>
+                  <th className="px-5 py-3 text-left">MST</th>
+                  <th className="px-5 py-3 text-left">Tài khoản</th>
+                  <th className="px-5 py-3 text-right">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {ownerApplications.map(app => (
+                  <tr key={app.id}>
+                    <td className="px-5 py-3">{app.applicantName}<div className="text-xs text-gray-400">{app.applicantEmail}</div></td>
+                    <td className="px-5 py-3">{app.companyName}{app.note && <div className="text-xs text-gray-400">{app.note}</div>}</td>
+                    <td className="px-5 py-3">{app.taxCode}</td>
+                    <td className="px-5 py-3">{app.bankName} · {app.bankAccountNumber}<div className="text-xs text-gray-400">{app.bankAccountOwner}</div></td>
+                    <td className="px-5 py-3 text-right whitespace-nowrap">
+                      <button onClick={() => decideOwnerApplication(app, true)} className="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 font-medium mr-2">Duyệt</button>
+                      <button onClick={() => decideOwnerApplication(app, false)} className="px-3 py-1.5 rounded-lg bg-red-50 text-red-600 font-medium">Từ chối</button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
+
       {activeTab === 'revenue' && !loading && (
         <div className="space-y-6">
           <div className="bg-gradient-to-r from-blue-600 to-blue-800 rounded-xl p-6 text-white shadow-lg flex items-center justify-between">

@@ -4,7 +4,7 @@ import { loginApi, registerApi, verifyEmailApi, resendOtpApi, oauthLoginApi, con
 import { useAuth } from '../context/AuthContext';
 import { useGoogleLogin } from '@react-oauth/google';
 
-export default function AuthModal({ isOpen, onClose, onForceProfile }) {
+export default function AuthModal({ isOpen, onClose, onForceProfile, onOwnerApply }) {
   const { login } = useAuth();
   
   // viewState can be 'LOGIN', 'REGISTER', 'OTP', 'OTP_LINK_OAUTH', or 'OAUTH_REQUIRE_EMAIL'
@@ -278,6 +278,9 @@ export default function AuthModal({ isOpen, onClose, onForceProfile }) {
       onClose();
       if (user.role === 'OWNER') {
         setTimeout(() => onForceProfile && onForceProfile(), 300);
+      } else if (formData.role === 'OWNER') {
+        // Đăng ký tài khoản luôn là USER; mở form hồ sơ chủ xe để admin duyệt
+        setTimeout(() => onOwnerApply && onOwnerApply(), 300);
       }
     } catch (err) {
       setError(err.message || 'Mã xác thực không đúng hoặc đã hết hạn.');
@@ -455,6 +458,11 @@ export default function AuthModal({ isOpen, onClose, onForceProfile }) {
               Hộ Kinh Doanh
             </button>
           </div>
+          {formData.role === 'OWNER' && (
+            <p className="-mt-2 mb-3 text-xs text-slate-500">
+              Tài khoản được tạo trước, sau đó bạn nộp hồ sơ kinh doanh để quản trị viên duyệt quyền cho thuê xe.
+            </p>
+          )}
 
           <div className="flex flex-col gap-1.5">
             <label className="text-sm font-semibold text-slate-700 ml-1">Họ và tên</label>

@@ -31,6 +31,7 @@ import evrent.entity.CommissionInvoice;
 public class AdminServiceImpl implements AdminService {
 
     private final ProfileRepository profileRepository;
+    private final evrent.service.AuditService auditService;
     private final evrent.security.RefreshTokenService refreshTokenService;
     private final RentalRepository rentalRepository;
     private final ReviewRepository reviewRepository;
@@ -124,12 +125,13 @@ public class AdminServiceImpl implements AdminService {
     @Transactional
     public void banUser(UUID userId, String reason) {
         Profile profile = profileRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy người dùng"));
+                .orElseThrow(() -> new evrent.exception.ResourceNotFoundException("Không tìm thấy người dùng"));
         profile.setBanned(true);
         profile.setBanReason(reason);
         profile.setBannedAt(LocalDateTime.now());
         refreshTokenService.revokeAllSessions(profile);
         profileRepository.save(profile);
+        auditService.record("USER_BANNED", "PROFILE", userId, "reason=" + reason);
 
         // Gửi thông báo
         notificationService.createNotification(
@@ -147,11 +149,12 @@ public class AdminServiceImpl implements AdminService {
     @Transactional
     public void unbanUser(UUID userId) {
         Profile profile = profileRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy người dùng"));
+                .orElseThrow(() -> new evrent.exception.ResourceNotFoundException("Không tìm thấy người dùng"));
         profile.setBanned(false);
         profile.setBanReason(null);
         profile.setBannedAt(null);
         profileRepository.save(profile);
+        auditService.record("USER_UNBANNED", "PROFILE", userId, null);
 
         notificationService.createNotification(
                 userId,
@@ -176,10 +179,12 @@ public class AdminServiceImpl implements AdminService {
     @Transactional
     public void updateReportStatus(UUID reportId, ReportStatus status, String adminNotes) {
         Report report = reportRepository.findById(reportId)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy báo cáo"));
+                .orElseThrow(() -> new evrent.exception.ResourceNotFoundException("Không tìm thấy báo cáo"));
+        ReportStatus previous = report.getStatus();
         report.setStatus(status);
         report.setAdminNotes(adminNotes);
         reportRepository.save(report);
+        auditService.record("REPORT_STATUS_CHANGED", "REPORT", reportId, previous + " -> " + status);
     }
 
     @Override

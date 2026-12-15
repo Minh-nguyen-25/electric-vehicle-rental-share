@@ -10,7 +10,7 @@ Ngày: 2026-12-15 · Branch: `audit-fixes` · Nguồn: kết quả rà soát to�
 - Mọi thay đổi phá vỡ client (đổi response, đổi endpoint) ghi vào mục "Breaking changes" cuối file.
 - Cổng chất lượng mỗi phase: `./mvnw -B verify` xanh **trên máy/CI có Docker** (máy hiện tại không có Docker nên test Testcontainers chưa chạy được → xem P0-1).
 
-> **Trạng thái (2026-12-15):** P0–P4 đã xong (P3: chưa đổi `FetchType.EAGER` → `LAZY`, chuyển sang P6 cùng phần index). P4 áp dụng phương án khuyến nghị của D4, D5, D7. Migration đã dùng: V3 (device key), V4 (EXCLUDE chống đặt trùng), V5 (coupon_counted, trip_posts.version), V6 (token_version, refresh_tokens). D1 = DB, D2 = theo `RentalPricing`, D3 = admin duyệt OWNER đã chốt. Test tích hợp chạy không cần Docker: `tools/it-local.sh`.
+> **Trạng thái (2026-12-15):** P0–P5 đã xong (P3: chưa đổi `FetchType.EAGER` → `LAZY`, chuyển sang P6 cùng phần index). P4 áp dụng phương án khuyến nghị của D4, D5, D7. Migration đã dùng: V3 (device key), V4 (EXCLUDE chống đặt trùng), V5 (coupon_counted, trip_posts.version), V6 (token_version, refresh_tokens), V7 (owner_applications, audit_logs). D1 = DB, D2 = theo `RentalPricing`, D3 = admin duyệt OWNER đã chốt. Test tích hợp chạy không cần Docker: `tools/it-local.sh`.
 
 ## 1. Quyết định cần bạn chốt trước khi làm (chặn phase tương ứng)
 
@@ -154,7 +154,7 @@ Thứ tự: P0 → P1 → P2 → P3 → P4 → P5 → P6 → P7. P1 và P2 có t
 
 ### P6 — Vận hành, tác vụ nền, cảnh báo (HIGH: OPS-03/04, THFT-01..03, DB-03/05, DBK-08) (3 ngày)
 
-**P6-1. Index (V7).** Thêm index cho FK/cột lọc: `rentals(vehicle_id,status)`, `rentals(user_id)`, `rentals(owner_id,status)`, `payments(rental_id)`, `payments(reference_code)`, `notifications(user_id,is_read)`, `trip_messages(conversation_id,sent_at)`, `trip_bookings(post_id)`, `trip_bookings(passenger_id)`, `vehicles(owner_id,status)`, index không gian `vehicles` (GiST) nếu dùng PostGIS nearby; kiểm `EXPLAIN` trên dữ liệu mẫu.
+**P6-1. Index (V8).** Thêm index cho FK/cột lọc: `rentals(vehicle_id,status)`, `rentals(user_id)`, `rentals(owner_id,status)`, `payments(rental_id)`, `payments(reference_code)`, `notifications(user_id,is_read)`, `trip_messages(conversation_id,sent_at)`, `trip_bookings(post_id)`, `trip_bookings(passenger_id)`, `vehicles(owner_id,status)`, index không gian `vehicles` (GiST) nếu dùng PostGIS nearby; kiểm `EXPLAIN` trên dữ liệu mẫu.
 **P6-2. ShedLock** (D7) cho `RentalTimeoutService`, `LocationBatchSyncTask`, `CommissionScheduler`, `TripTimeoutService` (lock Redis hoặc JDBC).
 **P6-3. Sửa `LocationBatchSyncTask`.** Tra rental ACTIVE của từng xe để gán `rentalId` thật; bỏ qua xe không có rental; ghi theo batch JDBC; xóa chú thích placeholder.
 **P6-4. Cảnh báo trộm.** Chuyển từ Pub/Sub sang Redis Stream + consumer group (mỗi message xử lý một lần); thêm job định kỳ kiểm tra "đứng yên > 10h" độc lập với message; cooldown giữ nguyên.

@@ -23,6 +23,7 @@ import java.util.UUID;
 public class AdminController {
 
     private final AdminService adminService;
+    private final evrent.repository.AuditLogRepository auditLogRepository;
     private final CommissionService commissionService;
 
     // ─── DASHBOARD ────────────────────────────────────────────
@@ -122,5 +123,19 @@ public class AdminController {
             @RequestParam int month,
             @RequestParam int year) {
         return ResponseEntity.ok(ApiResponse.success(adminService.getOwnerRevenuesByMonth(month, year)));
+    }
+
+    // ─── AUDIT ─────────────────────────────────────────────────
+
+    @GetMapping("/audit-logs")
+    public ResponseEntity<ApiResponse<List<evrent.entity.AuditLog>>> getAuditLogs(
+            @RequestParam(required = false) String targetType,
+            @RequestParam(required = false) String targetId,
+            @RequestParam(defaultValue = "100") int limit) {
+        List<evrent.entity.AuditLog> logs = targetType != null && targetId != null
+                ? auditLogRepository.findByTargetTypeAndTargetIdOrderByCreatedAtDesc(targetType, targetId)
+                : auditLogRepository.findByOrderByCreatedAtDesc(
+                        org.springframework.data.domain.PageRequest.of(0, Math.min(Math.max(limit, 1), 500)));
+        return ResponseEntity.ok(ApiResponse.success(logs));
     }
 }

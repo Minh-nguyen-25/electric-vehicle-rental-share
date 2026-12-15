@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { useAuth } from '../context/AuthContext';
 import AuthModal from './AuthModal';
 import ProfileModal from './ProfileModal';
+import OwnerApplicationModal from './OwnerApplicationModal';
 import RentalConfirmModal from './RentalConfirmModal';
 import VehicleDetailsModal from './VehicleDetailsModal';
 import { UserCircleIcon, ArrowRightOnRectangleIcon, BellIcon, CheckCircleIcon } from '@heroicons/react/24/outline';
@@ -15,6 +16,7 @@ const VehicleTrackingModal = lazy(() => import('./VehicleTrackingModal'));
 export default function Navbar() {
   const { user, logout, isAuthModalOpen, openAuthModal, closeAuthModal } = useAuth();
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+  const [isOwnerApplyOpen, setIsOwnerApplyOpen] = useState(false);
   const [isTrackingOpen, setIsTrackingOpen] = useState(false);
   const [trackVehicleId, setTrackVehicleId] = useState(null);
   const [viewVehicleId, setViewVehicleId] = useState(null);
@@ -230,6 +232,16 @@ export default function Navbar() {
                 </div>
 
 
+                {user?.role === 'USER' && (
+                  <button
+                    onClick={() => setIsOwnerApplyOpen(true)}
+                    className="hidden md:flex items-center gap-2 text-slate-900 text-sm font-bold bg-white/60 backdrop-blur-md border border-white px-5 py-2.5 rounded-full shadow-[0_4px_20px_rgba(0,0,0,0.05)] hover:bg-white transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-[#00C6DD]/40"
+                    title="Đăng ký làm chủ xe"
+                  >
+                    Cho thuê xe
+                  </button>
+                )}
+
                 {user?.role !== 'OWNER' && (
                   <button 
                     onClick={() => {
@@ -283,10 +295,12 @@ export default function Navbar() {
         isOpen={isAuthModalOpen} 
         onClose={() => closeAuthModal()} 
         onForceProfile={() => setIsProfileModalOpen(true)}
+        onOwnerApply={() => setIsOwnerApplyOpen(true)}
       />
 
       {/* Profile Modal Component */}
       <ProfileModal isOpen={isProfileModalOpen} onClose={() => setIsProfileModalOpen(false)} />
+      <OwnerApplicationModal isOpen={isOwnerApplyOpen} onClose={() => setIsOwnerApplyOpen(false)} />
 
       {/* Rental Confirm Modal */}
       <RentalConfirmModal 

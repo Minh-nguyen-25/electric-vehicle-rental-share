@@ -82,6 +82,7 @@ public class SecurityConfig {
                         .requestMatchers(POST, "/payments/*/confirm").hasAnyRole("OWNER", "ADMIN")
                         .requestMatchers(POST, "/reviews").hasAnyRole("USER", "ADMIN")
                         .requestMatchers("/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/owner-applications", "/owner-applications/me").authenticated()
                         .requestMatchers(POST, "/reports").authenticated()
                         .requestMatchers(GET, "/reports/me").authenticated()
                         .requestMatchers("/commissions/**").authenticated()

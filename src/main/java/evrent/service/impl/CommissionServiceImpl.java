@@ -30,6 +30,7 @@ public class CommissionServiceImpl implements CommissionService {
     private static final double COMMISSION_RATE = 0.15;
     private static final double COMMISSION_PERCENT = 15.0;
     private final CommissionInvoiceRepository commissionInvoiceRepository;
+    private final evrent.service.AuditService auditService;
     private final ProfileRepository profileRepository;
     private final RentalRepository rentalRepository;
     private final NotificationService notificationService;
@@ -124,10 +125,46 @@ public class CommissionServiceImpl implements CommissionService {
     @Transactional
     public void markAsPaid(UUID invoiceId) {
         CommissionInvoice invoice = commissionInvoiceRepository.findById(invoiceId)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy hóa đơn"));
+                .orElseThrow(() -> new evrent.exception.ResourceNotFoundException("Không tìm thấy hóa đơn"));
+        if (invoice.getStatus() == CommissionStatus.PAID) {
+            throw new evrent.exception.ConflictException("Hóa đơn này đã được thanh toán.");
+        }
+        CommissionStatus previous = invoice.getStatus();
         invoice.setStatus(CommissionStatus.PAID);
         invoice.setPaidAt(LocalDateTime.now());
         commissionInvoiceRepository.save(invoice);
+        auditService.record("COMMISSION_MARKED_PAID", "COMMISSION_INVOICE", invoiceId,
+                previous + " -> PAID manually, amount=" + invoice.getCommissionAmount());
+    }
+
+    @Override
+    @Transactional
+    public void settleFromWebhook(long orderCode, long amount) {
+        CommissionInvoice invoice = commissionInvoiceRepository.findByOrderCode(orderCode).orElse(null);
+        if (invoice == null) {
+            log.warn("PayOS webhook: orderCode {} not found", orderCode);
+            return;
+        }
+        if (invoice.getStatus() == CommissionStatus.PAID) {
+            return; // replayed webhook
+        }
+        if (amount < invoice.getCommissionAmount()) {
+            log.warn("Invoice {} received partial payment: {}", invoice.getId(), amount);
+            auditService.recordAs(null, "PAYOS_WEBHOOK", "COMMISSION_PARTIAL_PAYMENT", "COMMISSION_INVOICE",
+                    invoice.getId(), "orderCode=" + orderCode + ", amount=" + amount);
+            return;
+        }
+        CommissionStatus previous = invoice.getStatus();
+        invoice.setStatus(CommissionStatus.PAID);
+        invoice.setPaidAt(LocalDateTime.now());
+        commissionInvoiceRepository.save(invoice);
+        auditService.recordAs(null, "PAYOS_WEBHOOK", "COMMISSION_PAID", "COMMISSION_INVOICE", invoice.getId(),
+                previous + " -> PAID, orderCode=" + orderCode + ", amount=" + amount);
+        notificationService.createNotification(invoice.getOwnerId(), "Thanh toán thành công",
+                String.format("Bạn đã thanh toán thành công phí duy trì hệ thống tháng %02d/%d. Cảm ơn bạn!",
+                        invoice.getMonth(), invoice.getYear()),
+                "COMMISSION_PAID", invoice.getId().toString());
+        log.info("Invoice {} paid via PayOS", invoice.getId());
     }
 
     private CommissionDetailResponse toResponse(CommissionInvoice invoice) {
