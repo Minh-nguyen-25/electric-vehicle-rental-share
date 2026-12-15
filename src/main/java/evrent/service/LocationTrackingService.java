@@ -54,6 +54,8 @@ public class LocationTrackingService {
         if (request.getBatteryPercent() != null) {
             redisTemplate.opsForHash().put(metaKey, "batteryPercent", String.valueOf(request.getBatteryPercent()));
         }
+        // When the position was received: the batch sync skips vehicles that stopped reporting.
+        redisTemplate.opsForHash().put(metaKey, "updatedAtMs", String.valueOf(System.currentTimeMillis()));
 
         // 3. Tạo payload response
         LocationTrackingResponse payload = LocationTrackingResponse.builder()
