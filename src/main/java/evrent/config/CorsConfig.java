@@ -30,8 +30,8 @@ public class CorsConfig {
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowedOrigins(origins);
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "X-Device-Key", "X-Requested-With"));
-        configuration.setExposedHeaders(Arrays.asList("Retry-After"));
+        configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "X-Device-Key", "X-Requested-With", "X-Request-Id"));
+        configuration.setExposedHeaders(Arrays.asList("Retry-After", "X-Request-Id"));
         configuration.setAllowCredentials(true);
         configuration.setMaxAge(3600L);
 

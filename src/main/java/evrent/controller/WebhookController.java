@@ -16,6 +16,7 @@ public class WebhookController {
 
     private final evrent.service.CommissionService commissionService;
     private final PayOSSignatureVerifier signatureVerifier;
+    private final evrent.observability.AppMetrics metrics;
 
     @PostMapping("/payos")
     public ResponseEntity<Map<String, Object>> handlePayOSWebhook(@RequestBody Map<String, Object> payload) {
@@ -26,6 +27,7 @@ public class WebhookController {
         try {
             if (!(payload.get("data") instanceof Map<?, ?> rawData)) {
                 log.warn("PayOS webhook rejected: missing data");
+                metrics.webhook("rejected_payload");
                 return ResponseEntity.ok(response);
             }
             @SuppressWarnings("unchecked")
@@ -36,27 +38,32 @@ public class WebhookController {
             if (!(signature instanceof String receivedSignature)
                     || !signatureVerifier.verify(data, receivedSignature)) {
                 log.warn("PayOS webhook rejected: invalid or missing signature, orderCode={}", orderCodeForLog);
+                metrics.webhook("rejected_signature");
                 return ResponseEntity.ok(response);
             }
 
             if (!"00".equals(payload.get("code"))) {
+                metrics.webhook("ignored");
                 return ResponseEntity.ok(response);
             }
 
             if (!(data.get("orderCode") instanceof Number orderCodeNum)
                     || !(data.get("amount") instanceof Number amountNum)) {
                 log.warn("PayOS webhook rejected: missing orderCode or amount, orderCode={}", orderCodeForLog);
+                metrics.webhook("rejected_payload");
                 return ResponseEntity.ok(response);
             }
             long orderCode = orderCodeNum.longValue();
             long amount = amountNum.longValue();
 
             commissionService.settleFromWebhook(orderCode, amount);
+            metrics.webhook("settled");
 
             response.put("success", true);
             return ResponseEntity.ok(response);
         } catch (Exception e) {
             log.error("Error processing PayOS webhook, orderCode={}", orderCodeForLog, e);
+            metrics.webhook("error");
             response.put("success", false);
             return ResponseEntity.ok(response);
         }

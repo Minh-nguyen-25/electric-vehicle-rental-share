@@ -52,6 +52,11 @@
 			<artifactId>nimbus-jose-jwt</artifactId>
 			<version>10.9.1</version>
 		</dependency>
+		<!-- Health/readiness probes and metrics (P6-8) -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-actuator</artifactId>
+		</dependency>
 		<!-- One instance runs each scheduled job (P6-2) -->
 		<dependency>
 			<groupId>net.javacrumbs.shedlock</groupId>

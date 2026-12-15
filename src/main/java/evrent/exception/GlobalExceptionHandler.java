@@ -33,7 +33,10 @@ import java.util.UUID;
  */
 @Slf4j
 @RestControllerAdvice
+@lombok.RequiredArgsConstructor
 public class GlobalExceptionHandler {
+
+    private final evrent.observability.AppMetrics metrics;
 
     // ---------- domain exceptions ----------
 
@@ -80,11 +83,13 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(OptimisticLockingFailureException.class)
     public ResponseEntity<ApiResponse<Object>> handleOptimisticLock(OptimisticLockingFailureException ex) {
+        metrics.conflict("optimistic_lock");
         return error(HttpStatus.CONFLICT, "Dữ liệu vừa được người khác cập nhật. Vui lòng tải lại và thử lại.");
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiResponse<Object>> handleDataIntegrity(DataIntegrityViolationException ex) {
+        metrics.conflict("data_integrity");
         log.warn("Data integrity violation: {}", ex.getMostSpecificCause().getMessage());
         return error(HttpStatus.CONFLICT, "Dữ liệu bị trùng hoặc không hợp lệ với trạng thái hiện tại.");
     }
@@ -152,7 +157,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Object>> handleGenericException(Exception ex) {
-        String errorId = UUID.randomUUID().toString();
+        String errorId = evrent.observability.RequestIdFilter.currentOrNew();
         log.error("Unhandled error [errorId={}]", errorId, ex);
         return error(HttpStatus.INTERNAL_SERVER_ERROR,
                 "Đã có lỗi xảy ra. Vui lòng thử lại sau. Mã lỗi: " + errorId);

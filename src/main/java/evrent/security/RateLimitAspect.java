@@ -68,6 +68,7 @@ public class RateLimitAspect {
     private static final DefaultRedisScript<List> SCRIPT = new DefaultRedisScript<>(SLIDING_WINDOW_LUA, List.class);
 
     private final StringRedisTemplate redisTemplate;
+    private final evrent.observability.AppMetrics metrics;
 
     /** Switch for test contexts that are not about rate limiting; always on in real deployments. */
     @org.springframework.beans.factory.annotation.Value("${app.rate-limit.enabled:true}")
@@ -99,6 +100,7 @@ public class RateLimitAspect {
         } catch (DataAccessException ex) {
             if (limit.failClosed()) {
                 log.error("[RateLimit] Redis unavailable, rejecting {} (fail-closed)", limit.key());
+                metrics.rateLimited(limit.key(), true);
                 throw new TooManyRequestsException("Hệ thống đang bận. Vui lòng thử lại sau ít phút.", 30);
             }
             log.warn("[RateLimit] Redis unavailable, allowing {} (fail-open): {}", limit.key(), ex.getMessage());
@@ -107,6 +109,7 @@ public class RateLimitAspect {
         if (result != null && result.size() >= 2 && result.get(0) == 0L) {
             long waitSeconds = Math.max(1, (result.get(1) + 999) / 1000);
             log.warn("[RateLimit] Blocked {} (limit {}/{}s), retry in {}s", key, limit.limit(), limit.periodSeconds(), waitSeconds);
+            metrics.rateLimited(limit.key(), false);
             throw new TooManyRequestsException(
                     String.format("Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau %d giây.", waitSeconds), waitSeconds);
         }

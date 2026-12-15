@@ -51,6 +51,9 @@ public class SecurityConfig {
                         .permissionsPolicyHeader(pp -> pp.policy("geolocation=(self), camera=(), microphone=()")))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(OPTIONS, "/**").permitAll()
+                        // Liveness/readiness probes are public (status only); other actuator endpoints are admin-only
+                        .requestMatchers(GET, "/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness").permitAll()
+                        .requestMatchers("/actuator/**").hasRole("ADMIN")
                         // WebSocket handshake endpoints
                         .requestMatchers("/ws/tracking/**").permitAll()
                         .requestMatchers("/ws/chat/**").permitAll()
