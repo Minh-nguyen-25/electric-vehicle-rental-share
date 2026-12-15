@@ -31,6 +31,7 @@ import evrent.entity.CommissionInvoice;
 public class AdminServiceImpl implements AdminService {
 
     private final ProfileRepository profileRepository;
+    private final evrent.security.RefreshTokenService refreshTokenService;
     private final RentalRepository rentalRepository;
     private final ReviewRepository reviewRepository;
     private final ReportRepository reportRepository;
@@ -127,6 +128,7 @@ public class AdminServiceImpl implements AdminService {
         profile.setBanned(true);
         profile.setBanReason(reason);
         profile.setBannedAt(LocalDateTime.now());
+        refreshTokenService.revokeAllSessions(profile);
         profileRepository.save(profile);
 
         // Gửi thông báo

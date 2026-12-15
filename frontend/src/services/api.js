@@ -1,8 +1,45 @@
 const BASE_URL = 'http://localhost:8080';
 
-// Generic API caller với JWT token support
-async function apiCall(endpoint, options = {}) {
-  const token = localStorage.getItem('evrent_token');
+const ACCESS_KEY = 'evrent_token';
+const REFRESH_KEY = 'evrent_refresh_token';
+
+// Lưu cặp token từ AuthResponse (login, verify, OAuth, refresh, đổi mật khẩu)
+export function storeTokens(authData) {
+  if (authData?.token) localStorage.setItem(ACCESS_KEY, authData.token);
+  if (authData?.refreshToken) localStorage.setItem(REFRESH_KEY, authData.refreshToken);
+}
+
+export function clearTokens() {
+  localStorage.removeItem(ACCESS_KEY);
+  localStorage.removeItem(REFRESH_KEY);
+}
+
+// Một lần refresh dùng chung cho mọi request đang gặp 401 cùng lúc
+let refreshInFlight = null;
+export function refreshSession() {
+  const refreshToken = localStorage.getItem(REFRESH_KEY);
+  if (!refreshToken) return Promise.resolve(false);
+  if (!refreshInFlight) {
+    refreshInFlight = fetch(`${BASE_URL}/auth/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken }),
+    })
+      .then(async (res) => {
+        if (!res.ok) return false;
+        const body = await res.json().catch(() => null);
+        storeTokens(body?.data);
+        return !!body?.data?.token;
+      })
+      .catch(() => false)
+      .finally(() => { refreshInFlight = null; });
+  }
+  return refreshInFlight;
+}
+
+// Generic API caller với JWT token support; tự làm mới access token khi nhận 401
+async function apiCall(endpoint, options = {}, retried = false) {
+  const token = localStorage.getItem(ACCESS_KEY);
 
   const headers = {
     'Content-Type': 'application/json',
@@ -14,6 +51,14 @@ async function apiCall(endpoint, options = {}) {
     ...options,
     headers,
   });
+
+  if (response.status === 401 && !retried && token && !endpoint.startsWith('/auth/')) {
+    if (await refreshSession()) {
+      return apiCall(endpoint, options, true);
+    }
+    clearTokens();
+    window.dispatchEvent(new Event('evrent-session-expired'));
+  }
 
   const data = await response.json().catch(() => null);
 
@@ -31,6 +76,17 @@ async function apiCall(endpoint, options = {}) {
   return data;
 }
 
+export const logoutApi = () => {
+  const refreshToken = localStorage.getItem(REFRESH_KEY);
+  clearTokens();
+  if (!refreshToken) return Promise.resolve();
+  return fetch(`${BASE_URL}/auth/logout`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refreshToken }),
+  }).catch(() => {});
+};
+
 // ─── AUTH ───────────────────────────────────────────────────
 
 // Đăng nhập bằng Email hoặc SĐT + mật khẩu
@@ -43,10 +99,13 @@ export async function loginApi(username, password) {
 
 // Đổi mật khẩu – yêu cầu đăng nhập (Bearer JWT token)
 export async function changePasswordApi(currentPassword, newPassword) {
-  return apiCall('/auth/change-password', {
+  const res = await apiCall('/auth/change-password', {
     method: 'POST',
     body: JSON.stringify({ currentPassword, newPassword }),
   });
+  // Các phiên khác đã bị thu hồi; phiên này nhận token mới
+  storeTokens(res?.data);
+  return res;
 }
 
 // Đăng ký tài khoản mới
@@ -232,6 +291,7 @@ export function parseAuthResponse(res) {
   // res là toàn bộ JSON body từ backend (ApiResponse<AuthResponse>)
   const authData = res?.data;                        // AuthResponse object
   const token = authData?.token || '';
+  storeTokens(authData);
   const profile = authData?.profile || {};
 
   return {
@@ -417,7 +477,8 @@ export const sendChatMessageApi = (dto) =>
   apiCall('/trip-posts/chat/messages', { method: 'POST', body: JSON.stringify(dto) });
 
 export const uploadChatMediaApi = async (conversationId, file) => {
-  const token = localStorage.getItem('evrent_token');
+  await refreshIfExpiringSoon();
+  const token = localStorage.getItem(ACCESS_KEY);
   const formData = new FormData();
   formData.append('file', file);
   formData.append('conversationId', conversationId);
@@ -454,3 +515,15 @@ export const getUserTripReviewsApi = (userId) =>
 
 export const getUserTripRatingApi = (userId) =>
   apiCall(`/trip-interactions/users/${userId}/rating`);
+
+// Dùng cho request không đi qua apiCall (upload, STOMP): làm mới nếu access token sắp hết hạn
+export async function refreshIfExpiringSoon(marginSeconds = 60) {
+  const token = localStorage.getItem(ACCESS_KEY);
+  if (!token) return;
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    if (payload.exp * 1000 - Date.now() < marginSeconds * 1000) await refreshSession();
+  } catch {
+    await refreshSession();
+  }
+}

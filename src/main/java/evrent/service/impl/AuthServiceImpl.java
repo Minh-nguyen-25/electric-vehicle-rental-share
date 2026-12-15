@@ -39,7 +39,6 @@ import java.util.concurrent.TimeUnit;
 public class AuthServiceImpl implements AuthService {
 
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
-    private static final long JWT_EXPIRES_IN_DAYS = 7;
     private static final String OAUTH_LINK_PREFIX = "oauth:link:pending:";
     private static final String OAUTH_LINK_COOLDOWN_PREFIX = "oauth:link:cooldown:";
     private static final String OAUTH_LINK_ATTEMPTS_PREFIX = "oauth:link:attempts:";
@@ -53,6 +52,7 @@ public class AuthServiceImpl implements AuthService {
 
     private final ProfileRepository profileRepository;
     private final evrent.security.LoginAttemptService loginAttemptService;
+    private final evrent.security.RefreshTokenService refreshTokenService;
     private final UserProviderRepository userProviderRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
@@ -104,7 +104,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public AuthResponse login(LoginRequest request) {
         java.util.Optional<Profile> found = profileRepository.findByEmail(normalizeEmail(request.getUsername()))
                 .or(() -> profileRepository.findByPhone(request.getUsername()));
@@ -212,13 +212,14 @@ public class AuthServiceImpl implements AuthService {
                 .orElseThrow(() -> new BadRequestException("Mã đặt lại mật khẩu không hợp lệ hoặc đã hết hạn."));
 
         profile.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        refreshTokenService.revokeAllSessions(profile);
         loginAttemptService.reset(profile.getId());
         profile.setAuthProvider(profile.getAuthProvider() == null ? "LOCAL" : profile.getAuthProvider());
         profileRepository.save(profile);
     }
 
     @Override
-    public void changePassword(ChangePasswordRequest request) {
+    public AuthResponse changePassword(ChangePasswordRequest request) {
         Profile profile = profileRepository.findById(securityUtils.currentProfileId())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản."));
 
@@ -230,8 +231,11 @@ public class AuthServiceImpl implements AuthService {
         }
 
         profile.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        refreshTokenService.revokeAllSessions(profile);
         profile.setAuthProvider(profile.getAuthProvider() == null ? "LOCAL" : profile.getAuthProvider());
         profileRepository.save(profile);
+        // Every other session is now revoked; hand this client fresh tokens so it stays signed in.
+        return buildAuthResponse(profile);
     }
 
     @Override
@@ -568,8 +572,10 @@ public class AuthServiceImpl implements AuthService {
     private AuthResponse buildAuthResponse(Profile profile) {
         return AuthResponse.builder()
                 .token(jwtService.generateToken(profile))
+                .refreshToken(refreshTokenService.issue(profile))
+                .expiresIn(jwtService.accessTokenTtl().toSeconds())
                 .tokenType("Bearer")
-                .expiresInDays(JWT_EXPIRES_IN_DAYS)
+                .expiresInDays(refreshTokenService.refreshTokenTtl().toDays())
                 .profile(evrent.dto.response.ProfileResponse.from(profile))
                 .build();
     }
@@ -602,6 +608,27 @@ public class AuthServiceImpl implements AuthService {
         } catch (Exception ex) {
             throw new IllegalStateException("Cannot hash reset token", ex);
         }
+    }
+
+    @Override
+    // On token reuse the family revocation must commit even though we answer 401.
+    @Transactional(noRollbackFor = evrent.exception.UnauthorizedException.class)
+    public AuthResponse refresh(String refreshToken) {
+        evrent.security.RefreshTokenService.Issued issued = refreshTokenService.rotate(refreshToken);
+        Profile profile = issued.profile();
+        return AuthResponse.builder()
+                .token(jwtService.generateToken(profile))
+                .tokenType("Bearer")
+                .expiresIn(jwtService.accessTokenTtl().toSeconds())
+                .expiresInDays(refreshTokenService.refreshTokenTtl().toDays())
+                .refreshToken(issued.token())
+                .profile(evrent.dto.response.ProfileResponse.from(profile))
+                .build();
+    }
+
+    @Override
+    public void logout(String refreshToken) {
+        refreshTokenService.revoke(refreshToken);
     }
 
     @Override

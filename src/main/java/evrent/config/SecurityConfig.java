@@ -39,6 +39,16 @@ public class SecurityConfig {
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                // Missing/expired token -> 401 (the client refreshes); authenticated but not allowed -> 403
+                .exceptionHandling(ex -> ex.authenticationEntryPoint(
+                        new org.springframework.security.web.authentication.HttpStatusEntryPoint(org.springframework.http.HttpStatus.UNAUTHORIZED)))
+                .headers(headers -> headers
+                        .contentTypeOptions(org.springframework.security.config.Customizer.withDefaults())
+                        .frameOptions(frame -> frame.deny())
+                        .httpStrictTransportSecurity(hsts -> hsts.includeSubDomains(true).maxAgeInSeconds(31_536_000))
+                        .referrerPolicy(ref -> ref.policy(
+                                org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
+                        .permissionsPolicyHeader(pp -> pp.policy("geolocation=(self), camera=(), microphone=()")))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(OPTIONS, "/**").permitAll()
                         // WebSocket handshake endpoints
@@ -49,7 +59,7 @@ public class SecurityConfig {
                         .requestMatchers(POST, "/tracking/location").permitAll()
                         .requestMatchers(POST, "/vehicles/*/device-key").hasAnyRole("OWNER", "ADMIN")
                         .requestMatchers(POST, "/auth/change-password").authenticated()
-                        .requestMatchers("/auth/register/phone", "/auth/login", "/auth/verify-email", "/auth/resend-otp", "/auth/forgot-password", "/auth/reset-password", "/auth/oauth/**").permitAll()
+                        .requestMatchers("/auth/register/phone", "/auth/login", "/auth/verify-email", "/auth/resend-otp", "/auth/forgot-password", "/auth/reset-password", "/auth/refresh", "/auth/logout", "/auth/oauth/**").permitAll()
                         .requestMatchers("/payments/webhook/bank-transfer").permitAll()
                         .requestMatchers("/api/webhooks/**").permitAll()
                         .requestMatchers(GET, "/vehicles/me").hasAnyRole("OWNER", "ADMIN")

@@ -1,105 +1,118 @@
 package evrent.security;
 
+import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.JOSEObjectType;
+import com.nimbusds.jose.crypto.MACSigner;
+import com.nimbusds.jose.crypto.MACVerifier;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.SignedJWT;
 import evrent.entity.Profile;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
-import java.security.MessageDigest;
 import java.nio.charset.StandardCharsets;
+import java.text.ParseException;
+import java.time.Duration;
 import java.time.Instant;
-import java.util.Base64;
+import java.util.Date;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
+/**
+ * Short-lived HS256 access tokens (Nimbus JOSE). A token is accepted only if the algorithm, issuer,
+ * audience, type and expiry match, and its {@code ver} claim equals the profile's current token version
+ * (bumped on password change, ban or role change, which revokes every outstanding token).
+ */
 @Service
 public class JwtService {
 
-    private static final Base64.Encoder URL_ENCODER = Base64.getUrlEncoder().withoutPadding();
-    private static final Base64.Decoder URL_DECODER = Base64.getUrlDecoder();
+    static final String ISSUER = "evrent";
+    static final String AUDIENCE = "evrent-api";
+    static final String TOKEN_TYPE = "access";
+    private static final Duration CLOCK_SKEW = Duration.ofSeconds(30);
 
-    @Value("${app.jwt.secret}")
-    private String secret;
+    private final byte[] secret;
+    private final Duration accessTtl;
+    private final MACSigner signer;
+    private final MACVerifier verifier;
 
-    @Value("${app.jwt.expiration-days:7}")
-    private long expirationDays;
+    /** Claims of a verified access token. */
+    public record AccessToken(UUID profileId, int tokenVersion) {
+        public boolean isCurrentFor(Profile profile) {
+            return profile != null && profile.getId().equals(profileId)
+                    && tokenVersion == Objects.requireNonNullElse(profile.getTokenVersion(), 0);
+        }
+    }
+
+    public JwtService(@Value("${app.jwt.secret}") String secret,
+                      @Value("${app.jwt.access-ttl-minutes:30}") long accessTtlMinutes) {
+        this.secret = secret.getBytes(StandardCharsets.UTF_8);
+        if (this.secret.length < 32) {
+            throw new IllegalStateException("app.jwt.secret must be at least 32 bytes for HS256");
+        }
+        this.accessTtl = Duration.ofMinutes(accessTtlMinutes);
+        try {
+            this.signer = new MACSigner(this.secret);
+            this.verifier = new MACVerifier(this.secret);
+        } catch (JOSEException e) {
+            throw new IllegalStateException("Invalid JWT secret", e);
+        }
+    }
+
+    public Duration accessTokenTtl() {
+        return accessTtl;
+    }
 
     public String generateToken(Profile profile) {
         Instant now = Instant.now();
-        long issuedAt = now.getEpochSecond();
-        long expiresAt = now.plusSeconds(expirationDays * 24 * 60 * 60).getEpochSecond();
-
-        String header = "{\"alg\":\"HS256\",\"typ\":\"JWT\"}";
-        String payload = "{"
-                + "\"sub\":\"" + escapeJson(profile.getId().toString()) + "\","
-                + "\"email\":" + nullableJson(profile.getEmail()) + ","
-                + "\"phone\":" + nullableJson(profile.getPhone()) + ","
-                + "\"role\":\"" + escapeJson(profile.getRole().name()) + "\","
-                + "\"iat\":" + issuedAt + ","
-                + "\"exp\":" + expiresAt
-                + "}";
-
-        String encodedHeader = URL_ENCODER.encodeToString(header.getBytes(StandardCharsets.UTF_8));
-        String encodedPayload = URL_ENCODER.encodeToString(payload.getBytes(StandardCharsets.UTF_8));
-        String signingInput = encodedHeader + "." + encodedPayload;
-        return signingInput + "." + sign(signingInput);
-    }
-
-    public UUID extractProfileId(String token) {
-        String subject = extractStringClaim(readPayloadJson(token), "sub");
-        return subject == null ? null : UUID.fromString(subject);
-    }
-
-    public boolean isTokenValid(String token) {
+        JWTClaimsSet claims = new JWTClaimsSet.Builder()
+                .issuer(ISSUER)
+                .audience(AUDIENCE)
+                .subject(profile.getId().toString())
+                .jwtID(UUID.randomUUID().toString())
+                .issueTime(Date.from(now))
+                .expirationTime(Date.from(now.plus(accessTtl)))
+                .claim("typ", TOKEN_TYPE)
+                .claim("role", profile.getRole().name())
+                .claim("ver", Objects.requireNonNullElse(profile.getTokenVersion(), 0))
+                .build();
+        SignedJWT jwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.HS256).type(JOSEObjectType.JWT).build(), claims);
         try {
-            String[] parts = token.split("\\.");
-            if (parts.length != 3) return false;
-            String signingInput = parts[0] + "." + parts[1];
-            if (!constantTimeEquals(sign(signingInput), parts[2])) return false;
-            Long expiresAt = extractLongClaim(readPayloadJson(token), "exp");
-            if (expiresAt == null) return false;
-            return Instant.now().getEpochSecond() < expiresAt;
-        } catch (Exception ex) {
-            return false;
+            jwt.sign(signer);
+        } catch (JOSEException e) {
+            throw new IllegalStateException("Cannot sign JWT", e);
         }
+        return jwt.serialize();
     }
 
-    private String readPayloadJson(String token) {
-        String[] parts = token.split("\\.");
-        return new String(URL_DECODER.decode(parts[1]), StandardCharsets.UTF_8);
-    }
-
-    private String sign(String signingInput) {
+    /** Verifies signature and standard claims; empty for anything not a current-format access token. */
+    public Optional<AccessToken> parseAccessToken(String token) {
+        if (token == null || token.isBlank()) {
+            return Optional.empty();
+        }
         try {
-            Mac mac = Mac.getInstance("HmacSHA256");
-            mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
-            return URL_ENCODER.encodeToString(mac.doFinal(signingInput.getBytes(StandardCharsets.UTF_8)));
-        } catch (Exception ex) {
-            throw new IllegalStateException("Cannot sign JWT", ex);
+            SignedJWT jwt = SignedJWT.parse(token);
+            if (!JWSAlgorithm.HS256.equals(jwt.getHeader().getAlgorithm()) || !jwt.verify(verifier)) {
+                return Optional.empty();
+            }
+            JWTClaimsSet c = jwt.getJWTClaimsSet();
+            Instant now = Instant.now();
+            if (!ISSUER.equals(c.getIssuer())
+                    || c.getAudience() == null || !c.getAudience().equals(List.of(AUDIENCE))
+                    || !TOKEN_TYPE.equals(c.getStringClaim("typ"))
+                    || c.getExpirationTime() == null
+                    || !now.isBefore(c.getExpirationTime().toInstant().plus(CLOCK_SKEW))
+                    || c.getSubject() == null
+                    || c.getIntegerClaim("ver") == null) {
+                return Optional.empty();
+            }
+            return Optional.of(new AccessToken(UUID.fromString(c.getSubject()), c.getIntegerClaim("ver")));
+        } catch (ParseException | JOSEException | IllegalArgumentException e) {
+            return Optional.empty();
         }
-    }
-
-    private boolean constantTimeEquals(String left, String right) {
-        return MessageDigest.isEqual(left.getBytes(StandardCharsets.UTF_8), right.getBytes(StandardCharsets.UTF_8));
-    }
-
-    private String nullableJson(String value) {
-        return value == null ? "null" : "\"" + escapeJson(value) + "\"";
-    }
-
-    private String escapeJson(String value) {
-        return value.replace("\\", "\\\\").replace("\"", "\\\"");
-    }
-
-    private String extractStringClaim(String json, String claim) {
-        Matcher matcher = Pattern.compile("\"" + Pattern.quote(claim) + "\"\\s*:\\s*\"([^\"]*)\"").matcher(json);
-        return matcher.find() ? matcher.group(1) : null;
-    }
-
-    private Long extractLongClaim(String json, String claim) {
-        Matcher matcher = Pattern.compile("\"" + Pattern.quote(claim) + "\"\\s*:\\s*(\\d+)").matcher(json);
-        return matcher.find() ? Long.parseLong(matcher.group(1)) : null;
     }
 }

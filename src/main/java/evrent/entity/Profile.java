@@ -121,6 +121,12 @@ public class Profile {
     @Builder.Default
     private Boolean banned = false;
 
+    /** Embedded in access tokens; incrementing it revokes every token issued before. */
+    @JsonIgnore
+    @Column(name = "token_version", nullable = false)
+    @Builder.Default
+    private Integer tokenVersion = 0;
+
     @Column(name = "ban_reason")
     private String banReason;
 
@@ -144,6 +150,7 @@ public class Profile {
         if (phone == null) phone = "";
         if (authProvider == null) authProvider = "LOCAL";
         if (banned == null) banned = false;
+        if (tokenVersion == null) tokenVersion = 0;
     }
 
     @PreUpdate

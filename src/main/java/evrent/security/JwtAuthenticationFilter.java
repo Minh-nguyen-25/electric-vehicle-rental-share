@@ -35,8 +35,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         String token = authHeader.substring(7);
-        if (SecurityContextHolder.getContext().getAuthentication() == null && jwtService.isTokenValid(token)) {
-            java.util.Optional<Profile> profileOpt = profileRepository.findById(jwtService.extractProfileId(token));
+        java.util.Optional<JwtService.AccessToken> accessToken = SecurityContextHolder.getContext().getAuthentication() == null
+                ? jwtService.parseAccessToken(token) : java.util.Optional.empty();
+        if (accessToken.isPresent()) {
+            java.util.Optional<Profile> profileOpt = profileRepository.findById(accessToken.get().profileId())
+                    .filter(accessToken.get()::isCurrentFor);
             if (profileOpt.isPresent()) {
                 Profile profile = profileOpt.get();
                 

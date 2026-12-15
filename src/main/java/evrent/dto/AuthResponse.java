@@ -14,6 +14,10 @@ public class AuthResponse {
     private String token;
     private String tokenType;
     private long expiresInDays;
+    /** Access token lifetime in seconds. */
+    private Long expiresIn;
+    /** Rotating refresh token; exchange at POST /auth/refresh. */
+    private String refreshToken;
     private evrent.dto.response.ProfileResponse profile;
     private Boolean requireLinkingVerification;
     private Boolean requireEmailInput;

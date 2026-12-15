@@ -1,3 +1,4 @@
+import { refreshIfExpiringSoon } from '../services/api';
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
@@ -39,6 +40,10 @@ export function useVehicleTracking(vehicleId) {
       webSocketFactory: () => new SockJS(WS_URL),
       connectHeaders: {
         Authorization: `Bearer ${localStorage.getItem('evrent_token') || ''}`,
+      },
+      beforeConnect: async () => {
+        await refreshIfExpiringSoon();
+        client.connectHeaders = { Authorization: `Bearer ${localStorage.getItem('evrent_token') || ''}` };
       },
       reconnectDelay: 3000,
       onConnect: () => {

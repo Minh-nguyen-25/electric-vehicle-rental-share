@@ -19,6 +19,7 @@ import java.util.UUID;
 public class ProfileServiceImpl implements ProfileService {
 
     private final ProfileRepository profileRepository;
+    private final evrent.security.RefreshTokenService refreshTokenService;
     private final SecurityUtils securityUtils;
 
     @Override
@@ -58,6 +59,7 @@ public class ProfileServiceImpl implements ProfileService {
                 throw new org.springframework.security.access.AccessDeniedException("Chỉ quản trị viên mới có quyền thay đổi vai trò tài khoản.");
             }
             profile.setRole(request.getRole());
+            refreshTokenService.revokeAllSessions(profile);
         }
         if (request.getAvatarUrl() != null) profile.setAvatarUrl(request.getAvatarUrl());
         if (request.getCccdNumber() != null) profile.setCccdNumber(request.getCccdNumber());

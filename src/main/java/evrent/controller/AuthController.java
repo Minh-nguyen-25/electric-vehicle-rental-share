@@ -1,5 +1,7 @@
 package evrent.controller;
 
+import evrent.dto.RefreshTokenRequest;
+
 import evrent.annotation.RateLimit;
 import evrent.dto.*;
 import evrent.enums.RateLimitType;
@@ -63,8 +65,20 @@ public class AuthController {
 
     @RateLimit(key = "change-password", limit = 5, periodSeconds = 600, type = RateLimitType.USER, failClosed = true)
     @PostMapping("/change-password")
-    public ResponseEntity<ApiResponse<Object>> changePassword(@Valid @RequestBody ChangePasswordRequest request) {
-        authService.changePassword(request);
-        return ResponseEntity.ok(ApiResponse.success(null, "Password changed successfully"));
+    public ResponseEntity<ApiResponse<AuthResponse>> changePassword(@Valid @RequestBody ChangePasswordRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(authService.changePassword(request),
+                "Đổi mật khẩu thành công. Các phiên đăng nhập khác đã bị đăng xuất."));
+    }
+
+    @PostMapping("/refresh")
+    @RateLimit(key = "refresh", limit = 60, periodSeconds = 60, type = RateLimitType.IP, failClosed = true)
+    public ResponseEntity<ApiResponse<AuthResponse>> refresh(@Valid @RequestBody RefreshTokenRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(authService.refresh(request.refreshToken())));
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<ApiResponse<Object>> logout(@Valid @RequestBody RefreshTokenRequest request) {
+        authService.logout(request.refreshToken());
+        return ResponseEntity.ok(ApiResponse.success(null, "Đã đăng xuất."));
     }
 }

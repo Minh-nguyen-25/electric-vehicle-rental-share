@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { getProfileApi } from '../services/api';
+import { getProfileApi, clearTokens, logoutApi } from '../services/api';
 
 const AuthContext = createContext(null);
 
@@ -29,7 +29,7 @@ export const AuthProvider = ({ children }) => {
         })
         .catch(() => {
           // Token might be expired or invalid
-          localStorage.removeItem('evrent_token');
+          clearTokens();
         })
         .finally(() => {
           setLoading(false);
@@ -46,9 +46,16 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = () => {
-    localStorage.removeItem('evrent_token');
+    logoutApi();
     setUser(null);
   };
+
+  // apiCall phát sự kiện này khi refresh token cũng hết hạn/bị thu hồi
+  useEffect(() => {
+    const onExpired = () => setUser(null);
+    window.addEventListener('evrent-session-expired', onExpired);
+    return () => window.removeEventListener('evrent-session-expired', onExpired);
+  }, []);
 
   const updateUser = (userData) => {
     setUser(userData);

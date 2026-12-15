@@ -8,10 +8,14 @@ public interface AuthService {
     AuthResponse verifyEmail(VerifyEmailRequest request);
     void forgotPassword(ForgotPasswordRequest request);
     void resetPassword(ResetPasswordRequest request);
-    void changePassword(ChangePasswordRequest request);
+    AuthResponse changePassword(ChangePasswordRequest request);
     AuthResponse loginWithOAuth(OAuthLoginRequest request);
     AuthResponse submitOAuthEmail(SubmitOAuthEmailRequest request);
     AuthResponse confirmOAuthLink(ConfirmOAuthLinkRequest request);
     void resendOAuthLinkOtp(String email);
     void resendOtp(ResendOtpRequest request);
+
+    AuthResponse refresh(String refreshToken);
+
+    void logout(String refreshToken);
 }

@@ -92,14 +92,13 @@ class WebSocketAuthInterceptorTest {
 
     @Test
     void connectWithInvalidTokenIsRejected() {
-        when(jwtService.isTokenValid("bad")).thenReturn(false);
+        when(jwtService.parseAccessToken("bad")).thenReturn(Optional.empty());
         assertThrows(MessageDeliveryException.class, () -> interceptor.preSend(connect("Bearer bad"), null));
     }
 
     @Test
     void connectWithBannedOrUnverifiedUserIsRejected() {
-        when(jwtService.isTokenValid("t")).thenReturn(true);
-        when(jwtService.extractProfileId("t")).thenReturn(alice.getId());
+        when(jwtService.parseAccessToken("t")).thenReturn(Optional.of(new JwtService.AccessToken(alice.getId(), 0)));
         when(profileRepository.findById(alice.getId())).thenReturn(Optional.of(alice));
 
         alice.setBanned(true);
@@ -112,12 +111,19 @@ class WebSocketAuthInterceptorTest {
 
     @Test
     void connectWithValidTokenSetsUser() {
-        when(jwtService.isTokenValid("t")).thenReturn(true);
-        when(jwtService.extractProfileId("t")).thenReturn(alice.getId());
+        when(jwtService.parseAccessToken("t")).thenReturn(Optional.of(new JwtService.AccessToken(alice.getId(), 0)));
         when(profileRepository.findById(alice.getId())).thenReturn(Optional.of(alice));
 
         Message<?> out = interceptor.preSend(connect("Bearer t"), null);
         assertNotNull(StompHeaderAccessor.wrap(out).getUser());
+    }
+
+    @Test
+    void connectWithRevokedTokenVersionIsRejected() {
+        when(jwtService.parseAccessToken("t")).thenReturn(Optional.of(new JwtService.AccessToken(alice.getId(), 0)));
+        when(profileRepository.findById(alice.getId())).thenReturn(Optional.of(alice));
+        alice.setTokenVersion(1);
+        assertThrows(MessageDeliveryException.class, () -> interceptor.preSend(connect("Bearer t"), null));
     }
 
     @Test

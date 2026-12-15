@@ -1,5 +1,6 @@
 import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
+import { refreshIfExpiringSoon } from './api';
 
 const BASE_WS_URL = import.meta.env.VITE_WS_URL || 'http://localhost:8080';
 
@@ -41,6 +42,11 @@ export const stompService = {
       webSocketFactory: () => new SockJS(`${BASE_WS_URL}/ws/chat`),
       connectHeaders: {
         Authorization: `Bearer ${getToken()}`,
+      },
+      // Access token sống 30 phút: làm mới và gắn token hiện tại trước mỗi lần (re)connect
+      beforeConnect: async () => {
+        await refreshIfExpiringSoon();
+        client.connectHeaders = { Authorization: `Bearer ${getToken()}` };
       },
       reconnectDelay: 5000,
       onConnect: () => {

@@ -64,11 +64,13 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
             throw new MessageDeliveryException("Thiếu token xác thực");
         }
         String token = authorization.get(0).substring(7);
-        if (!jwtService.isTokenValid(token)) {
-            throw new MessageDeliveryException("Token không hợp lệ");
-        }
-        Profile profile = profileRepository.findById(jwtService.extractProfileId(token))
+        JwtService.AccessToken accessToken = jwtService.parseAccessToken(token)
+                .orElseThrow(() -> new MessageDeliveryException("Token không hợp lệ"));
+        Profile profile = profileRepository.findById(accessToken.profileId())
                 .orElseThrow(() -> new MessageDeliveryException("Tài khoản không tồn tại"));
+        if (!accessToken.isCurrentFor(profile)) {
+            throw new MessageDeliveryException("Token đã bị thu hồi");
+        }
         if (Boolean.TRUE.equals(profile.getBanned())) {
             throw new MessageDeliveryException("Tài khoản của bạn đã bị cấm");
         }
