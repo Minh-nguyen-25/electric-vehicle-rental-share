@@ -44,8 +44,10 @@ public class SecurityConfig {
                         // WebSocket handshake endpoints
                         .requestMatchers("/ws/tracking/**").permitAll()
                         .requestMatchers("/ws/chat/**").permitAll()
-                        // Tracking API - tạm thời permit all để simulator gọi được (sau này thêm JWT)
+                        // Tracking API: xác thực bằng X-Device-Key (thiết bị GPS) hoặc JWT chủ xe/admin,
+                        // kiểm tra trong TrackingAuthorizer (LocationTrackingController)
                         .requestMatchers(POST, "/tracking/location").permitAll()
+                        .requestMatchers(POST, "/vehicles/*/device-key").hasAnyRole("OWNER", "ADMIN")
                         .requestMatchers(POST, "/auth/change-password").authenticated()
                         .requestMatchers("/auth/register/phone", "/auth/login", "/auth/verify-email", "/auth/resend-otp", "/auth/forgot-password", "/auth/reset-password", "/auth/oauth/**").permitAll()
                         .requestMatchers("/payments/webhook/bank-transfer").permitAll()

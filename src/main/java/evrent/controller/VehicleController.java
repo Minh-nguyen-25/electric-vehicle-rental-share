@@ -20,6 +20,7 @@ import java.util.UUID;
 public class VehicleController {
 
     private final VehicleService vehicleService;
+    private final evrent.security.TrackingAuthorizer trackingAuthorizer;
 
     @GetMapping
     public ResponseEntity<ApiResponse<List<Vehicle>>> getAllVehicles(
@@ -96,6 +97,14 @@ public class VehicleController {
             @RequestParam(required = false) Double lng) {
         Vehicle updated = vehicleService.updateVehicleLocation(id, lat, lng);
         return ResponseEntity.ok(ApiResponse.success(updated, "Telemetry updated"));
+    }
+
+    /** Cấp (hoặc xoay vòng) device key cho thiết bị GPS của xe. Key chỉ hiển thị một lần. */
+    @PostMapping("/{id}/device-key")
+    public ResponseEntity<ApiResponse<java.util.Map<String, String>>> issueDeviceKey(@PathVariable UUID id) {
+        String key = trackingAuthorizer.issueDeviceKey(id);
+        return ResponseEntity.ok(ApiResponse.success(java.util.Map.of("deviceKey", key),
+                "Device key issued. Store it now; it will not be shown again."));
     }
 
     @DeleteMapping("/{id}")

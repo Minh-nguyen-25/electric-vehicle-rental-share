@@ -5,6 +5,14 @@ const API_TRACKING_URL = 'http://localhost:8080/tracking/location';
 const API_VEHICLES_URL = 'http://localhost:8080/vehicles?size=100';
 const INTERVAL_MS = 3000; // 3 giây / lần
 
+// POST /tracking/location yêu cầu xác thực: JWT của admin/chủ xe (EVRENT_TOKEN)
+// Cách dùng: EVRENT_TOKEN=<jwt> node tools/simulator.js tools/user_route.geojson
+const AUTH_TOKEN = process.env.EVRENT_TOKEN;
+if (!AUTH_TOKEN) {
+  console.error('❌ Thiếu biến môi trường EVRENT_TOKEN (JWT của admin hoặc chủ xe).');
+  process.exit(1);
+}
+
 const geojsonArg = process.argv[2];
 if (!geojsonArg) {
   console.error('❌ Thiếu đường dẫn file GeoJSON!');
@@ -154,7 +162,7 @@ async function startSimulator() {
       try {
         await fetch(API_TRACKING_URL, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${AUTH_TOKEN}` },
           body: JSON.stringify({
             vehicleId: sim.id,
             longitude: coord[0],

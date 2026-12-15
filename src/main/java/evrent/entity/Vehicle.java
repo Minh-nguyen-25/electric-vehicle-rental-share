@@ -1,5 +1,6 @@
 package evrent.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
 import evrent.enums.VehicleStatus;
@@ -27,6 +28,11 @@ public class Vehicle {
 
     @Column(name = "owner_id", nullable = false)
     private UUID ownerId;
+
+    /** SHA-256 hex of the GPS device key; never serialized. */
+    @JsonIgnore
+    @Column(name = "device_key_hash", length = 64)
+    private String deviceKeyHash;
 
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "owner_id", insertable = false, updatable = false)
