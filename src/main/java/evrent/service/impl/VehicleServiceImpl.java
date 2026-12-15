@@ -79,35 +79,12 @@ public class VehicleServiceImpl implements VehicleService {
             throw new BadRequestException("Không thể chọn thời gian trong quá khứ");
         }
         
-        List<Vehicle> allVehicles = vehicleRepository.findAll();
-        List<Vehicle> availableVehicles = new ArrayList<>();
-
-        for (Vehicle v : allVehicles) {
-            if (isVehicleAvailable(v, startTime, endTime)) {
-                availableVehicles.add(v);
-            }
-        }
-        return availableVehicles;
-    }
-
-    private boolean isVehicleAvailable(Vehicle v, LocalDateTime startTime, LocalDateTime endTime) {
-        if (v.getStatus() == VehicleStatus.MAINTENANCE) return false;
-
-        long gapMinutes = v.getVehicleType() == evrent.enums.VehicleType.CAR ? 120 : 30;
-        List<evrent.entity.Rental> activeRentals = rentalRepository.findByVehicleIdAndStatusIn(
-                v.getId(),
-                List.of(evrent.enums.RentalStatus.AWAITING_PAYMENT, evrent.enums.RentalStatus.PENDING_APPROVAL, evrent.enums.RentalStatus.APPROVED)
-        );
-
-        for (evrent.entity.Rental r : activeRentals) {
-            LocalDateTime requiredStart = r.getStartTime().minusMinutes(gapMinutes);
-            LocalDateTime requiredEnd = r.getEndTime().plusMinutes(gapMinutes);
-
-            if (startTime.isBefore(requiredEnd) && endTime.isAfter(requiredStart)) {
-                return false;
-            }
-        }
-        return true;
+        // One query for every blocked vehicle instead of one query per vehicle.
+        java.util.Set<UUID> blocked = new java.util.HashSet<>(rentalRepository.findVehicleIdsBlockedBetween(startTime, endTime));
+        return vehicleRepository.findAll().stream()
+                .filter(v -> v.getStatus() != VehicleStatus.MAINTENANCE)
+                .filter(v -> !blocked.contains(v.getId()))
+                .toList();
     }
 
     @Override
@@ -273,8 +250,9 @@ public class VehicleServiceImpl implements VehicleService {
             .toList();
 
         if (startTime != null && endTime != null) {
+            java.util.Set<UUID> blocked = new java.util.HashSet<>(rentalRepository.findVehicleIdsBlockedBetween(startTime, endTime));
             candidateVehicles = candidateVehicles.stream()
-                .filter(v -> isVehicleAvailable(v, startTime, endTime))
+                .filter(v -> !blocked.contains(v.getId()))
                 .toList();
         }
 

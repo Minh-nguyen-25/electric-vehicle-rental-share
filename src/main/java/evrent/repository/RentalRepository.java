@@ -16,6 +16,21 @@ public interface RentalRepository extends JpaRepository<Rental, UUID> {
     boolean existsByVehicleIdAndStatusAndIdNot(UUID vehicleId, RentalStatus status, UUID id);
     boolean existsByVehicleIdAndUserIdAndStatus(UUID vehicleId, UUID userId, RentalStatus status);
     List<Rental> findByStatus(RentalStatus status);
+
+    /**
+     * Vehicles whose slot-holding rentals overlap a requested window, with the same rule as the
+     * ex_rentals_no_overlap constraint (V4): [start, end + buffer) against [start, end + buffer).
+     */
+    @org.springframework.data.jpa.repository.Query(value = """
+            SELECT DISTINCT r.vehicle_id FROM rentals r
+            JOIN vehicles v ON v.id = r.vehicle_id
+            WHERE r.status IN ('PENDING_APPROVAL', 'AWAITING_PAYMENT', 'APPROVED', 'ACTIVE')
+              AND tsrange(r.start_time, r.end_time + r.buffer_minutes * INTERVAL '1 minute', '[)')
+               && tsrange(CAST(:start AS timestamp),
+                          CAST(:end AS timestamp) + (CASE WHEN v.vehicle_type = 'CAR' THEN 120 ELSE 30 END) * INTERVAL '1 minute', '[)')
+            """, nativeQuery = true)
+    List<UUID> findVehicleIdsBlockedBetween(@org.springframework.data.repository.query.Param("start") java.time.LocalDateTime start,
+                                            @org.springframework.data.repository.query.Param("end") java.time.LocalDateTime end);
     List<Rental> findByVehicleIdInAndStatus(java.util.Collection<UUID> vehicleIds, RentalStatus status);
     List<Rental> findByOwnerIdAndStatus(UUID ownerId, RentalStatus status);
     List<Rental> findByVehicleIdAndStatusIn(UUID vehicleId, List<RentalStatus> statuses);

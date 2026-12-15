@@ -78,26 +78,16 @@ public class TripConversationServiceImpl implements TripConversationService {
     public void markAsRead(UUID conversationId) {
         chatAccessGuard.requireParticipant(conversationId);
         UUID currentUserId = securityUtils.currentProfileId();
-        List<TripMessage> unreadMsgs = messageRepository.findByConversationIdAndIsDeletedFalseOrderBySentAtAsc(conversationId).stream()
-                .filter(m -> !m.getSenderId().equals(currentUserId) && !m.getIsRead())
-                .toList();
-
-        for (TripMessage msg : unreadMsgs) {
-            msg.setIsRead(true);
-        }
-        if (!unreadMsgs.isEmpty()) {
-            messageRepository.saveAll(unreadMsgs);
-        }
+        messageRepository.markReadFor(conversationId, currentUserId);
     }
 
     private TripConversationDTO mapToDTO(TripConversation conversation, UUID currentUserId) {
         UUID otherUserId = conversation.getParticipant1Id().equals(currentUserId) ? conversation.getParticipant2Id() : conversation.getParticipant1Id();
         Profile otherUser = profileRepository.findById(otherUserId).orElse(null);
         
-        List<TripMessage> msgs = messageRepository.findByConversationIdAndIsDeletedFalseOrderBySentAtAsc(conversation.getId());
         TripMessageDTO lastMsgDto = null;
-        if (!msgs.isEmpty()) {
-            TripMessage lastMsg = msgs.get(msgs.size() - 1);
+        TripMessage lastMsg = messageRepository.findFirstByConversationIdAndIsDeletedFalseOrderBySentAtDesc(conversation.getId()).orElse(null);
+        if (lastMsg != null) {
             Profile sender = lastMsg.getSender() != null ? lastMsg.getSender() : profileRepository.findById(lastMsg.getSenderId()).orElse(null);
             
             lastMsgDto = TripMessageDTO.builder()

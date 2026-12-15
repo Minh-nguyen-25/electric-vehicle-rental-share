@@ -141,6 +141,8 @@ function MessageItem({ msg, currentUserId, isDriver, onAcceptBooking, onRejectBo
 }
 
 // ─── Main Component ────────────────────────────────────────────────────────────
+const PAGE_SIZE = 50;
+
 export default function TripChatModal({
   conversationId,
   otherUserName,
@@ -153,6 +155,8 @@ export default function TripChatModal({
   const currentUserId = user?.id;
 
   const [messages, setMessages] = useState([]);
+  const [hasOlder, setHasOlder] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
@@ -209,10 +213,11 @@ export default function TripChatModal({
     });
   }, []);
 
-  // Tự động kéo xuống khi có tin mới
+  // Tự động kéo xuống khi có tin mới ở cuối (không kéo khi vừa nạp tin cũ phía trên)
+  const lastMessageId = messages.length ? messages[messages.length - 1].id : null;
   useEffect(() => {
     scrollToBottom();
-  }, [messages, scrollToBottom]);
+  }, [lastMessageId, scrollToBottom]);
 
   const messagesRef = useRef([]);
   // Keep ref in sync with state for use inside intervals/callbacks
@@ -231,6 +236,27 @@ export default function TripChatModal({
     });
   }, []);
 
+  // Older pages by sentAt cursor when the user scrolls to the top
+  const loadOlder = useCallback(async () => {
+    if (!conversationId || loadingOlder || !hasOlder) return;
+    const oldest = messages.find(m => m.sentAt && !String(m.id).startsWith('temp-'));
+    if (!oldest) return;
+    const el = scrollContainerRef.current;
+    const prevHeight = el ? el.scrollHeight : 0;
+    setLoadingOlder(true);
+    try {
+      const data = await getChatMessagesApi(conversationId, { before: oldest.sentAt, limit: PAGE_SIZE });
+      const older = Array.isArray(data) ? data : (data.data || []);
+      setHasOlder(older.length >= PAGE_SIZE);
+      mergeMessages(older);
+      requestAnimationFrame(() => { if (el) el.scrollTop = el.scrollHeight - prevHeight; });
+    } catch (e) {
+      console.error('Lỗi tải tin nhắn cũ:', e);
+    } finally {
+      setLoadingOlder(false);
+    }
+  }, [conversationId, loadingOlder, hasOlder, messages, mergeMessages]);
+
   // Load history & connect STOMP + polling fallback
   useEffect(() => {
     if (!conversationId) return;
@@ -243,6 +269,7 @@ export default function TripChatModal({
         const data = await getChatMessagesApi(conversationId);
         const msgs = Array.isArray(data) ? data : (data.data || []);
         setMessages(msgs);
+        setHasOlder(msgs.length >= PAGE_SIZE);
         await markChatAsReadApi(conversationId);
       } catch (e) {
         console.error('Lỗi tải lịch sử chat:', e);
@@ -443,7 +470,8 @@ export default function TripChatModal({
         </div>
 
         {/* ── Messages ───────────────────────────── */}
-        <div ref={scrollContainerRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-3 custom-scrollbar">
+        <div ref={scrollContainerRef} onScroll={(e) => { if (e.currentTarget.scrollTop < 40) loadOlder(); }} className="flex-1 overflow-y-auto px-4 py-4 space-y-3 custom-scrollbar">
+          {loadingOlder && <p className="text-center text-gray-500 text-xs">Đang tải tin nhắn cũ...</p>}
           {loadingHistory ? (
             <div className="flex flex-col items-center justify-center h-full gap-3">
               <div className="w-8 h-8 border-4 border-[#79d6b1] border-t-transparent rounded-full animate-spin" />

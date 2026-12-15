@@ -97,9 +97,13 @@ public class TripMessageServiceImpl implements TripMessageService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<TripMessageDTO> getMessages(UUID conversationId) {
+    public List<TripMessageDTO> getMessages(UUID conversationId, java.time.LocalDateTime before, int limit) {
         chatAccessGuard.requireParticipant(conversationId);
-        List<TripMessage> msgs = messageRepository.findByConversationIdAndIsDeletedFalseOrderBySentAtAsc(conversationId);
+        org.springframework.data.domain.Pageable page = org.springframework.data.domain.PageRequest.of(0, Math.min(Math.max(limit, 1), 200));
+        List<TripMessage> msgs = new ArrayList<>(before == null
+                ? messageRepository.findByConversationIdAndIsDeletedFalseOrderBySentAtDesc(conversationId, page)
+                : messageRepository.findByConversationIdAndIsDeletedFalseAndSentAtBeforeOrderBySentAtDesc(conversationId, before, page));
+        java.util.Collections.reverse(msgs);
         List<TripMessageDTO> dtos = new ArrayList<>();
         for (TripMessage msg : msgs) {
             Profile sender = msg.getSender() != null ? msg.getSender() : profileRepository.findById(msg.getSenderId()).orElse(null);

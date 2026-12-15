@@ -476,8 +476,11 @@ export const getOrCreateConversationApi = (postId, myUserId, otherUserId) =>
 export const getMyConversationsApi = () =>
   apiCall('/trip-posts/chat/conversations');
 
-export const getChatMessagesApi = (conversationId) =>
-  apiCall(`/trip-posts/chat/conversations/${conversationId}/messages`);
+export const getChatMessagesApi = (conversationId, { before, limit = 50 } = {}) => {
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (before) params.set('before', before);
+  return apiCall(`/trip-posts/chat/conversations/${conversationId}/messages?${params}`);
+};
 
 export const sendChatMessageApi = (dto) =>
   apiCall('/trip-posts/chat/messages', { method: 'POST', body: JSON.stringify(dto) });

@@ -9,5 +9,6 @@ public interface TripMessageService {
     TripMessageDTO sendMessage(TripMessageDTO messageDTO);
     
     // Lấy lịch sử tin nhắn
-    List<TripMessageDTO> getMessages(UUID conversationId);
+    /** Up to {@code limit} messages older than {@code before} (newest page when null), oldest first. */
+    List<TripMessageDTO> getMessages(UUID conversationId, java.time.LocalDateTime before, int limit);
 }

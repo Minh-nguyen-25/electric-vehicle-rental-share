@@ -15,6 +15,20 @@ public interface TripMessageRepository extends JpaRepository<TripMessage, UUID> 
     // Lấy tin nhắn theo conversation, ẩn tin đã xóa (cho user thường)
     List<TripMessage> findByConversationIdAndIsDeletedFalseOrderBySentAtAsc(UUID conversationId);
 
+    /** Newest page of a conversation (caller reverses to chronological order). */
+    List<TripMessage> findByConversationIdAndIsDeletedFalseOrderBySentAtDesc(UUID conversationId, org.springframework.data.domain.Pageable page);
+
+    /** Page of messages strictly older than a cursor. */
+    List<TripMessage> findByConversationIdAndIsDeletedFalseAndSentAtBeforeOrderBySentAtDesc(
+            UUID conversationId, java.time.LocalDateTime before, org.springframework.data.domain.Pageable page);
+
+    java.util.Optional<TripMessage> findFirstByConversationIdAndIsDeletedFalseOrderBySentAtDesc(UUID conversationId);
+
+    @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true)
+    @Query("UPDATE TripMessage m SET m.isRead = true WHERE m.conversationId = :convId " +
+           "AND m.senderId <> :userId AND m.isRead = false")
+    int markReadFor(@Param("convId") UUID conversationId, @Param("userId") UUID userId);
+
     // Lấy TẤT CẢ tin nhắn kể cả đã xóa (cho Admin xử lý tranh chấp)
     List<TripMessage> findByConversationIdOrderBySentAtAsc(UUID conversationId);
 

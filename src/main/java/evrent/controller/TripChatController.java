@@ -62,8 +62,13 @@ public class TripChatController {
     }
 
     @GetMapping("/conversations/{conversationId}/messages")
-    public ResponseEntity<List<TripMessageDTO>> getMessages(@PathVariable UUID conversationId) {
-        return ResponseEntity.ok(messageService.getMessages(conversationId));
+    public ResponseEntity<List<TripMessageDTO>> getMessages(
+            @PathVariable UUID conversationId,
+            @RequestParam(value = "before", required = false)
+            @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME)
+            java.time.LocalDateTime before,
+            @RequestParam(value = "limit", defaultValue = "50") int limit) {
+        return ResponseEntity.ok(messageService.getMessages(conversationId, before, limit));
     }
 
     @RateLimit(key = "chat-message", limit = 60, periodSeconds = 60, type = RateLimitType.USER)

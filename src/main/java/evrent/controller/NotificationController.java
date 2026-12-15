@@ -20,9 +20,11 @@ public class NotificationController {
     private final SecurityUtils securityUtils;
 
     @GetMapping
-    public ResponseEntity<ApiResponse<List<Notification>>> getUserNotifications() {
+    public ResponseEntity<ApiResponse<List<Notification>>> getUserNotifications(
+            @org.springframework.web.bind.annotation.RequestParam(defaultValue = "0") int page,
+            @org.springframework.web.bind.annotation.RequestParam(defaultValue = "50") int size) {
         UUID userId = securityUtils.currentProfileId();
-        List<Notification> notifications = notificationService.getUserNotifications(userId);
+        List<Notification> notifications = notificationService.getUserNotifications(userId, page, size);
         return ResponseEntity.ok(ApiResponse.success(notifications));
     }
 
