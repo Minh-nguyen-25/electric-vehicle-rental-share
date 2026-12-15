@@ -115,7 +115,7 @@ public class CommissionServiceImpl implements CommissionService {
     public CommissionDetailResponse getOwnerCommissionDetail(UUID ownerId, int month, int year) {
         CommissionInvoice invoice = commissionInvoiceRepository
                 .findByOwnerIdAndMonthAndYear(ownerId, month, year)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy hóa đơn hoa hồng"));
+                .orElseThrow(() -> new evrent.exception.ResourceNotFoundException("Không tìm thấy hóa đơn hoa hồng"));
         return toResponse(invoice);
     }
 

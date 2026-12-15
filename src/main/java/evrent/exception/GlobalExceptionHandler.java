@@ -72,6 +72,12 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.FORBIDDEN, ex.getMessage());
     }
 
+    @ExceptionHandler(ExternalServiceException.class)
+    public ResponseEntity<ApiResponse<Object>> handleExternalService(ExternalServiceException ex) {
+        log.error("External service failure: {}", ex.getMessage(), ex);
+        return error(HttpStatus.BAD_GATEWAY, "Dịch vụ bên ngoài đang gặp sự cố. Vui lòng thử lại sau.");
+    }
+
     @ExceptionHandler(TooManyRequestsException.class)
     public ResponseEntity<ApiResponse<Object>> handleTooManyRequests(TooManyRequestsException ex) {
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)

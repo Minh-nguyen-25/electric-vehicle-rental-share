@@ -171,6 +171,7 @@ public class OtpServiceImpl implements OtpService {
         return constantTimeEquals(hash(email, submittedCode.trim()), storedHash);
     }
 
+    @Override
     public String generateSixDigitCode() {
         return String.format("%06d", SECURE_RANDOM.nextInt(1_000_000));
     }

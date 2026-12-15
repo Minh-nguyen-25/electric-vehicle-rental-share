@@ -68,11 +68,12 @@ public class PayOSService {
                 return (Map<String, Object>) body.get("data");
             } else {
                 log.error("PayOS Error: {}", body);
-                throw new RuntimeException("Failed to create PayOS payment link");
+                throw new evrent.exception.ExternalServiceException("PayOS refused to create the payment link");
             }
+        } catch (evrent.exception.ExternalServiceException e) {
+            throw e;
         } catch (Exception e) {
-            log.error("PayOS Integration Error", e);
-            throw new RuntimeException("PayOS error: " + e.getMessage());
+            throw new evrent.exception.ExternalServiceException("PayOS call failed", e);
         }
     }
 

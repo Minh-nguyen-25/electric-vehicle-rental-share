@@ -47,6 +47,7 @@ public class RentalServiceImpl implements RentalService {
     private final RentalTrackingRepository rentalTrackingRepository;
     private final CouponRepository couponRepository;
     private final SecurityUtils securityUtils;
+    private final evrent.security.RentalAccessGuard rentalAccessGuard;
     private final evrent.service.NotificationService notificationService;
     private final evrent.service.VehicleSlotReservationService vehicleSlotReservationService;
     private final evrent.service.PaymentService paymentService;
@@ -69,7 +70,7 @@ public class RentalServiceImpl implements RentalService {
     public Rental getRentalById(UUID id) {
         Rental rental = rentalRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Rental not found with id: " + id));
-        ensureRentalViewer(rental);
+        rentalAccessGuard.requireViewer(rental);
         return rental;
     }
 
@@ -199,7 +200,7 @@ public class RentalServiceImpl implements RentalService {
     @Override
     public Rental approveRental(UUID id, ApproveRentalRequest request) {
         Rental rental = getRentalById(id);
-        ensureRentalOwnerOrAdmin(rental);
+        rentalAccessGuard.requireManager(rental);
         RentalStateMachine.assertTransition(rental.getStatus(), RentalStatus.APPROVED);
 
         Vehicle vehicle = vehicleRepository.findById(rental.getVehicleId())
@@ -226,7 +227,7 @@ public class RentalServiceImpl implements RentalService {
     @Override
     public Rental rejectRental(UUID id, String reason) {
         Rental rental = getRentalById(id);
-        ensureRentalOwnerOrAdmin(rental);
+        rentalAccessGuard.requireManager(rental);
         RentalStateMachine.assertTransition(rental.getStatus(), RentalStatus.REJECTED);
         rental.setStatus(RentalStatus.REJECTED);
         if (reason != null && !reason.isBlank()) {
@@ -239,7 +240,7 @@ public class RentalServiceImpl implements RentalService {
     @Override
     public Rental updateRentalStatus(UUID id, RentalStatus status) {
         Rental rental = getRentalById(id);
-        ensureRentalOwnerOrAdmin(rental);
+        rentalAccessGuard.requireManager(rental);
         RentalStateMachine.assertTransition(rental.getStatus(), status);
         rental.setStatus(status);
 
@@ -260,7 +261,7 @@ public class RentalServiceImpl implements RentalService {
     @Override
     public RentalTracking recordTrackingData(UUID rentalId, Double lat, Double lng, Double speed, Integer batteryPercent) {
         Rental rental = getRentalById(rentalId);
-        ensureRentalOwnerOrAdmin(rental);
+        rentalAccessGuard.requireManager(rental);
 
         RentalTracking tracking = RentalTracking.builder()
                 .rentalId(rentalId)
@@ -286,7 +287,7 @@ public class RentalServiceImpl implements RentalService {
     @Transactional(readOnly = true)
     public List<RentalTracking> getTrackingByRentalId(UUID rentalId) {
         Rental rental = getRentalById(rentalId);
-        ensureRentalViewer(rental);
+        rentalAccessGuard.requireViewer(rental);
         return rentalTrackingRepository.findByRentalIdOrderByRecordedAtDesc(rentalId);
     }
 
@@ -543,19 +544,4 @@ public class RentalServiceImpl implements RentalService {
         return couponCode.trim().toUpperCase(Locale.ROOT);
     }
 
-    private void ensureRentalViewer(Rental rental) {
-        UUID currentId = securityUtils.currentProfileId();
-        if (securityUtils.isAdmin()
-                || rental.getUserId().equals(currentId)
-                || rental.getOwnerId().equals(currentId)) {
-            return;
-        }
-        throw new AccessDeniedException("Bạn không có quyền truy cập đơn thuê này.");
-    }
-
-    private void ensureRentalOwnerOrAdmin(Rental rental) {
-        if (!securityUtils.isAdmin() && !rental.getOwnerId().equals(securityUtils.currentProfileId())) {
-            throw new AccessDeniedException("Bạn không có quyền quản lý đơn thuê này.");
-        }
-    }
 }

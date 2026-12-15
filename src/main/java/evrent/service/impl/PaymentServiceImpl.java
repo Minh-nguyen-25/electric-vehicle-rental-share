@@ -45,6 +45,7 @@ public class PaymentServiceImpl implements PaymentService {
     private final VehicleRepository vehicleRepository;
     private final ProfileRepository profileRepository;
     private final SecurityUtils securityUtils;
+    private final evrent.security.RentalAccessGuard rentalAccessGuard;
     private final VietQRClient vietQRClient;
     private final NotificationService notificationService;
 
@@ -62,7 +63,7 @@ public class PaymentServiceImpl implements PaymentService {
     public Payment getPaymentByRentalId(UUID rentalId) {
         Rental rental = rentalRepository.findById(rentalId)
                 .orElseThrow(() -> new ResourceNotFoundException("Rental not found with id: " + rentalId));
-        ensureRentalViewer(rental);
+        rentalAccessGuard.requireViewer(rental);
         return paymentRepository.findByRentalId(rentalId)
                 .orElseThrow(() -> new ResourceNotFoundException("Payment not found for rental id: " + rentalId));
     }
@@ -151,7 +152,8 @@ public class PaymentServiceImpl implements PaymentService {
         UUID rentalId = payment.getRentalId();
         Rental rental = rentalRepository.findById(rentalId)
                 .orElseThrow(() -> new ResourceNotFoundException("Rental not found with id: " + rentalId));
-        ensureRentalOwnerOrAdmin(rental);
+        securityUtils.requireVerifiedOwnerOrAdmin();
+        rentalAccessGuard.requireManager(rental);
 
         if (payment.getStatus() == PaymentStatus.COMPLETED || payment.getStatus() == PaymentStatus.REFUND_REQUIRED) {
             throw new ConflictException("Khoản thanh toán này không thể xác nhận ở trạng thái hiện tại.");
@@ -290,24 +292,7 @@ public class PaymentServiceImpl implements PaymentService {
     private void ensurePaymentViewer(Payment payment) {
         Rental rental = rentalRepository.findById(payment.getRentalId()).orElse(null);
         if (rental == null) return;
-        ensureRentalViewer(rental);
-    }
-
-    private void ensureRentalViewer(Rental rental) {
-        UUID currentId = securityUtils.currentProfileId();
-        if (securityUtils.isAdmin()
-                || rental.getUserId().equals(currentId)
-                || rental.getOwnerId().equals(currentId)) {
-            return;
-        }
-        throw new AccessDeniedException("Bạn không có quyền truy cập thanh toán này.");
-    }
-
-    private void ensureRentalOwnerOrAdmin(Rental rental) {
-        securityUtils.requireVerifiedOwnerOrAdmin();
-        if (!securityUtils.isAdmin() && !rental.getOwnerId().equals(securityUtils.currentProfileId())) {
-            throw new AccessDeniedException("Bạn không có quyền xác nhận thanh toán này.");
-        }
+        rentalAccessGuard.requireViewer(rental);
     }
 
     private String buildReferenceCode(Rental rental) {

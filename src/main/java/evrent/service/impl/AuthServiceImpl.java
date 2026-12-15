@@ -83,7 +83,7 @@ public class AuthServiceImpl implements AuthService {
         Role requestedRole = Role.USER;
 
         // 2. Sinh OTP và tạo pending registration
-        String otpCode = ((OtpServiceImpl) otpService).generateSixDigitCode();
+        String otpCode = otpService.generateSixDigitCode();
         PendingRegistration pending = new PendingRegistration(
                 request.getFullName(),
                 request.getPhone(),

@@ -5,7 +5,6 @@ import evrent.entity.Profile;
 import evrent.exception.BadRequestException;
 import evrent.repository.ProfileRepository;
 import evrent.security.SecurityUtils;
-import evrent.service.impl.OtpServiceImpl;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -61,7 +60,7 @@ public class ContactChangeService {
             throw new BadRequestException("Tài khoản chưa có email để nhận mã xác nhận.");
         }
 
-        String code = ((OtpServiceImpl) otpService).generateSixDigitCode();
+        String code = otpService.generateSixDigitCode();
         Pending pending = new Pending(emailChanges ? newEmail : null, phoneChanges ? newPhone : null, sendTo,
                 otpService.hash(sendTo, code));
         redis.opsForValue().set(PREFIX + profile.getId(), objectMapper.writeValueAsString(pending), TTL);
