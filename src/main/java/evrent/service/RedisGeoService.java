@@ -39,7 +39,7 @@ public class RedisGeoService {
                 .sortAscending();
 
         GeoResults<RedisGeoCommands.GeoLocation<String>> results = redisTemplate.opsForGeo().radius(VEHICLE_GEO_KEY, circle, args);
-        
+
         if (results == null) {
             return List.of();
         }

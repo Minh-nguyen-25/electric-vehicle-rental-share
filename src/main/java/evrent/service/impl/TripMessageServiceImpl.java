@@ -41,7 +41,7 @@ public class TripMessageServiceImpl implements TripMessageService {
     @Transactional
     public TripMessageDTO sendMessage(TripMessageDTO dto) {
         UUID senderId = securityUtils.currentProfileId();
-        
+
         // Cập nhật updatedAt cho conversation
         TripConversation conv = chatAccessGuard.requireParticipant(dto.getConversationId());
         conv.setUpdatedAt(LocalDateTime.now());
@@ -87,7 +87,7 @@ public class TripMessageServiceImpl implements TripMessageService {
             // 1. Broadcast vào cuộc trò chuyện để cả hai bên nhận
             messagingTemplate.convertAndSend("/topic/chat/" + msg.getConversationId(), responseDto);
             log.info("[STOMP] Broadcast to /topic/chat/{}", msg.getConversationId());
-            
+
             // 2. Gửi notification riêng cho người nhận (inbox badge)
             if (recipientId != null) {
                 messagingTemplate.convertAndSend("/topic/user/" + recipientId + "/chat", responseDto);

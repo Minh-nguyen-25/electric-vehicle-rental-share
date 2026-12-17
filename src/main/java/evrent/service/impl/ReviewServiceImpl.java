@@ -102,7 +102,7 @@ public class ReviewServiceImpl implements ReviewService {
     public OwnerReviewStatsResponse getOwnerReviewStats(UUID ownerId) {
         Double avg = reviewRepository.getAverageRatingByOwnerId(ownerId);
         Long count = (long) reviewRepository.findByOwnerIdOrderByCreatedAtDesc(ownerId).size();
-        
+
         return OwnerReviewStatsResponse.builder()
                 .averageRating(avg != null ? Math.round(avg * 10.0) / 10.0 : 0.0)
                 .totalReviews(count)

@@ -11,7 +11,7 @@ import java.util.UUID;
 public interface ReviewService {
     List<Review> getReviewsByVehicleId(UUID vehicleId);
     Review createReview(CreateReviewRequest request);
-    
+
     List<ReviewResponse> getReviewsByOwnerId(UUID ownerId);
     OwnerReviewStatsResponse getOwnerReviewStats(UUID ownerId);
 }

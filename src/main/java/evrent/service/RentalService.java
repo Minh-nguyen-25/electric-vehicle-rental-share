@@ -27,7 +27,7 @@ public interface RentalService {
     Rental updateRental(UUID id, UpdateRentalRequest request);
     Rental cancelRental(UUID id, CancelRentalRequest request);
     Rental returnVehicle(UUID rentalId);
-    
+
     List<BookedSlot> getBookedSlots(UUID vehicleId);
 
     record RentalBookingResult(Rental rental, Payment payment) {}

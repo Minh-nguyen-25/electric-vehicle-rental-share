@@ -15,7 +15,7 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
     List<Review> findByVehicleId(UUID vehicleId);
     Optional<Review> findByRentalId(UUID rentalId);
     List<Review> findByOwnerIdOrderByCreatedAtDesc(UUID ownerId);
-    
+
     @Query("SELECT AVG(r.rating) FROM Review r WHERE r.ownerId = :ownerId")
     Double getAverageRatingByOwnerId(@Param("ownerId") UUID ownerId);
 }

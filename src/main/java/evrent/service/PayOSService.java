@@ -52,7 +52,7 @@ public class PayOSService {
             // Create signature
             String signData = String.format("amount=%d&cancelUrl=%s&description=%s&orderCode=%d&returnUrl=%s",
                     amount.intValue(), cancelUrl, description, orderCode, returnUrl);
-            
+
             String signature = generateHmacSHA256(signData, checksumKey);
             payload.put("signature", signature);
 
@@ -62,7 +62,7 @@ public class PayOSService {
             headers.set("x-api-key", apiKey);
 
             HttpEntity<Map<String, Object>> request = new HttpEntity<>(payload, headers);
-            
+
             log.info("Calling PayOS API to create payment link for order: {}", orderCode);
             Map<String, Object> body = restTemplate.exchange(checkoutUrl, HttpMethod.POST, request, JSON_OBJECT).getBody();
             if (body != null && "00".equals(body.get("code")) && body.get("data") instanceof Map<?, ?> data) {

@@ -16,7 +16,7 @@ public interface ReportRepository extends JpaRepository<Report, UUID> {
     List<Report> findByReportedUserId(UUID reportedUserId);
     List<Report> findByStatus(ReportStatus status);
     long countByReportedUserId(UUID reportedUserId);
-    
+
     @Query("SELECT r.reportedUserId, COUNT(r) FROM Report r GROUP BY r.reportedUserId HAVING COUNT(r) >= :threshold")
     List<Object[]> findFrequentlyReportedUsers(@Param("threshold") long threshold);
 }

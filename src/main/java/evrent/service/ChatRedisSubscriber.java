@@ -24,17 +24,17 @@ public class ChatRedisSubscriber implements MessageListener {
         try {
             String jsonStr = new String(message.getBody(), StandardCharsets.UTF_8);
             TripMessageDTO msgDTO = objectMapper.readValue(jsonStr, TripMessageDTO.class);
-            
+
             // Broadcast to the specific conversation topic
             String dest = "/topic/chat/" + msgDTO.getConversationId();
             messagingTemplate.convertAndSend(dest, msgDTO);
-            
+
             // Broadcast to the recipient's global inbox topic
             if (msgDTO.getRecipientId() != null) {
                 String userDest = "/topic/user/" + msgDTO.getRecipientId() + "/chat";
                 messagingTemplate.convertAndSend(userDest, msgDTO);
             }
-            
+
         } catch (Exception e) {
             log.error("Lỗi parse chat message từ Redis: {}", e.getMessage());
         }

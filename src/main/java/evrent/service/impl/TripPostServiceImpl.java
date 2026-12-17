@@ -54,7 +54,7 @@ public class TripPostServiceImpl implements TripPostService {
         post.setAuthorId(authorId);
         post.setAvailableSeats(request.getAvailableSeats() != null ? request.getAvailableSeats() : request.getTotalSeats());
         post.setStatus(TripPostStatus.OPEN);
-        
+
         // Calculate route string
         updateRouteData(post, request);
 
@@ -80,7 +80,7 @@ public class TripPostServiceImpl implements TripPostService {
         }
         post.setAvailableSeats(newAvailable);
         post.setTotalSeats(request.getTotalSeats());
-        
+
         updateRouteData(post, request);
 
         post = tripPostRepository.save(post);
@@ -98,7 +98,7 @@ public class TripPostServiceImpl implements TripPostService {
     public List<TripPostResponse> searchPosts(String origin, String destination, TripPostType postType, TripVehicleType vehicleType, GenderPreference genderPref) {
         List<TripPost> posts;
         LocalDateTime now = LocalDateTime.now();
-        
+
         if (origin != null && destination != null) {
             String normOrigin = normalizeString(origin);
             String normDest = normalizeString(destination);

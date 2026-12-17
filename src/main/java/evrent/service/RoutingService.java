@@ -68,7 +68,7 @@ public class RoutingService {
         for (double[] dest : destinations) {
             resultDistances.add(haversineDistance(sourceLat, sourceLng, dest[0], dest[1]));
         }
-        
+
         return resultDistances;
     }
 

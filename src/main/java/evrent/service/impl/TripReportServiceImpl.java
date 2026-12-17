@@ -32,7 +32,7 @@ public class TripReportServiceImpl implements TripReportService {
     @Transactional
     public TripReportDTO createReport(TripReportDTO request) {
         UUID reporterId = securityUtils.currentProfileId();
-        
+
         String urlsJson = "[]";
         try {
             if (request.getEvidenceUrls() != null) {
@@ -51,7 +51,7 @@ public class TripReportServiceImpl implements TripReportService {
                 .evidenceUrls(urlsJson)
                 .status(ReportStatus.PENDING)
                 .build();
-        
+
         report = reportRepository.save(report);
         return mapToDTO(report);
     }

@@ -63,11 +63,11 @@ public class VietQRClient {
             ObjectNode body = objectMapper.createObjectNode();
             body.put("accountNo", targetAccountNo.trim());
             body.put("accountName", targetAccountName != null ? targetAccountName.trim() : "");
-            
+
             // Map short name to BIN if necessary, otherwise use raw
             String bin = getBinCode(targetAcqId.trim());
             body.put("acqId", Integer.parseInt(bin));
-            
+
             body.put("amount", amount != null ? amount : 0L);
             body.put("addInfo", normalizeTransferContent(transferContent));
             body.put("format", format);

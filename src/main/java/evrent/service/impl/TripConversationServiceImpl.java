@@ -87,12 +87,12 @@ public class TripConversationServiceImpl implements TripConversationService {
     private TripConversationDTO mapToDTO(TripConversation conversation, UUID currentUserId) {
         UUID otherUserId = conversation.getParticipant1Id().equals(currentUserId) ? conversation.getParticipant2Id() : conversation.getParticipant1Id();
         Profile otherUser = profileRepository.findById(otherUserId).orElse(null);
-        
+
         TripMessageDTO lastMsgDto = null;
         TripMessage lastMsg = messageRepository.findFirstByConversationIdAndIsDeletedFalseOrderBySentAtDesc(conversation.getId()).orElse(null);
         if (lastMsg != null) {
             Profile sender = lastMsg.getSender() != null ? lastMsg.getSender() : profileRepository.findById(lastMsg.getSenderId()).orElse(null);
-            
+
             lastMsgDto = TripMessageDTO.builder()
                     .id(lastMsg.getId())
                     .conversationId(lastMsg.getConversationId())
@@ -108,7 +108,7 @@ public class TripConversationServiceImpl implements TripConversationService {
         }
 
         long unreadCount = messageRepository.countUnread(conversation.getId(), currentUserId);
-        
+
         // Fetch post author to determine if current user is driver
         TripPost post = postRepository.findById(conversation.getPostId()).orElse(null);
 

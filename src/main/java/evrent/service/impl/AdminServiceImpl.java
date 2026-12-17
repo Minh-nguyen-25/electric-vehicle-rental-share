@@ -238,11 +238,11 @@ public class AdminServiceImpl implements AdminService {
         return owners.stream().map(owner -> {
             Long revenue = rentalRepository.sumRevenueByOwnerAndPeriod(owner.getId(), from, to);
             if (revenue == null) revenue = 0L;
-            
+
             Optional<CommissionInvoice> invoiceOpt = commissionInvoiceRepository.findByOwnerIdAndMonthAndYear(owner.getId(), month, year);
             String status = invoiceOpt.map(inv -> inv.getStatus().name()).orElse("CHƯA CHỐT");
             Long commission = invoiceOpt.map(CommissionInvoice::getCommissionAmount).orElse(RentalPricing.percentOf(revenue, 15.0));
-            
+
             return OwnerRevenueResponse.builder()
                     .ownerId(owner.getId())
                     .ownerName(owner.getFullName())

@@ -19,7 +19,7 @@ public class UpdateVehicleRequest {
     private String model;
 
     private VehicleType vehicleType;
-    
+
     @NotNull(message = "Year is required")
     private Integer year;
 
@@ -54,7 +54,7 @@ public class UpdateVehicleRequest {
 
     @NotBlank(message = "Pickup address is required")
     private String pickupAddress;
-    
+
     private String imageUrl;
     private List<String> images;
 

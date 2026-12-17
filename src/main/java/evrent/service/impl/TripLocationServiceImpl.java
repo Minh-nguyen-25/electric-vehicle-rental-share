@@ -113,7 +113,7 @@ public class TripLocationServiceImpl implements TripLocationService {
     public TripLocationShareDTO getShareInfo(String shareToken) {
         TripLocationShare share = shareRepository.findByShareToken(shareToken)
                 .orElseThrow(() -> new ResourceNotFoundException("Link không hợp lệ hoặc đã hết hạn"));
-        
+
         if (!Boolean.TRUE.equals(share.getIsActive())
                 || (share.getExpiresAt() != null && share.getExpiresAt().isBefore(LocalDateTime.now()))) {
             throw new BadRequestException("Link chia sẻ đã hết hạn");
@@ -124,7 +124,7 @@ public class TripLocationServiceImpl implements TripLocationService {
     @Override
     public List<TripLocationPointDTO> getSharedLocations(String shareToken) {
         TripLocationShareDTO share = getShareInfo(shareToken); // Validate token
-        
+
         return logRepository.findByBookingIdOrderByRecordedAtAsc(share.getBookingId()).stream()
                 .map(log -> TripLocationPointDTO.builder()
                         .latitude(log.getLatitude())

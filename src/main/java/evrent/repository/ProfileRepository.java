@@ -19,7 +19,7 @@ public interface ProfileRepository extends JpaRepository<Profile, UUID> {
     boolean existsByEmail(String email);
     boolean existsByPhoneAndIdNot(String phone, UUID id);
     boolean existsByEmailAndIdNot(String email, UUID id);
-    
+
     List<Profile> findByRole(Role role);
     long countByRole(Role role);
     long countByRoleAndCreatedAtBetween(Role role, LocalDateTime from, LocalDateTime to);

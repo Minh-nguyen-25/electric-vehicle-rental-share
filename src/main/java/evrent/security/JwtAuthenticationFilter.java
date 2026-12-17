@@ -43,7 +43,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     .filter(accessToken.get()::isCurrentFor);
             if (profileOpt.isPresent()) {
                 Profile profile = profileOpt.get();
-                
+
                 // Chặn user đã bị cấm
                 if (Boolean.TRUE.equals(profile.getBanned())) {
                     response.setStatus(HttpServletResponse.SC_FORBIDDEN);

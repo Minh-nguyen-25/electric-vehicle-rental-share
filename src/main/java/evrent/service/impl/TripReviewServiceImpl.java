@@ -81,7 +81,7 @@ public class TripReviewServiceImpl implements TripReviewService {
                 .tags(tagsJson)
                 .comment(request.getComment())
                 .build();
-        
+
         review = reviewRepository.save(review);
         return mapToDTO(review);
     }

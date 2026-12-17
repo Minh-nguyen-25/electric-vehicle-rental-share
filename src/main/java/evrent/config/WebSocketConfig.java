@@ -35,7 +35,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
         registry.addEndpoint("/ws/tracking")
                 .setAllowedOrigins(origins())
                 .withSockJS();
-                
+
         // Endpoint cho chat ride-sharing
         registry.addEndpoint("/ws/chat")
                 .setAllowedOrigins(origins())

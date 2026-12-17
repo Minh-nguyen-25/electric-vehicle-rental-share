@@ -102,7 +102,7 @@ public class Vehicle {
 
     @Column(name = "current_lng")
     private Double currentLng;
-    
+
     @Column(name = "home_lat")
     private Double homeLat;
 

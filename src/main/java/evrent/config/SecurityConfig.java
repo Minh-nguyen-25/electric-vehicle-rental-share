@@ -94,16 +94,16 @@ public class SecurityConfig {
                         .requestMatchers(GET, "/reports/me").authenticated()
                         .requestMatchers("/commissions/**").authenticated()
                         .requestMatchers(POST, "/rentals/**").authenticated()
-                        
+
                         // Public static files
                         .requestMatchers(GET, "/uploads/**").permitAll()
-                        
+
                         // Trip Sharing (Ride Sharing) Routes
                         .requestMatchers(GET, "/trip-posts/me").authenticated()
                         .requestMatchers(GET, "/trip-posts/search", "/trip-posts/*").permitAll()
                         .requestMatchers(GET, "/trip-locations/public/**").permitAll()
                         .requestMatchers("/trip-posts/**", "/trip-bookings/**", "/trip-interactions/**", "/trip-locations/**").authenticated()
-                        
+
                         .anyRequest().authenticated()
                 )
                 .authenticationProvider(authenticationProvider())

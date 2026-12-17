@@ -63,7 +63,7 @@ public class TripCommentServiceImpl implements TripCommentService {
     public void deleteComment(UUID commentId) {
         TripComment comment = commentRepository.findById(commentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy bình luận"));
-        
+
         if (!securityUtils.isAdmin() && !comment.getUserId().equals(securityUtils.currentProfileId())) {
             throw new BadRequestException("Bạn không có quyền xóa bình luận này");
         }

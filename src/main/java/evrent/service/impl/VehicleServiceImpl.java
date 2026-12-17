@@ -85,7 +85,7 @@ public class VehicleServiceImpl implements VehicleService {
         if (startTime.isBefore(LocalDateTime.now())) {
             throw new BadRequestException("Không thể chọn thời gian trong quá khứ");
         }
-        
+
         // One query for every blocked vehicle instead of one query per vehicle.
         Set<UUID> blocked = new HashSet<>(rentalRepository.findVehicleIdsBlockedBetween(startTime, endTime));
         return vehicleRepository.findAll().stream()
@@ -130,12 +130,12 @@ public class VehicleServiceImpl implements VehicleService {
                 .build();
 
         Vehicle savedVehicle = vehicleRepository.save(vehicle);
-        
+
         // Sync to Redis
         if (savedVehicle.getCurrentLat() != null && savedVehicle.getCurrentLng() != null) {
             redisGeoService.addVehicleLocation(savedVehicle.getId().toString(), savedVehicle.getCurrentLat(), savedVehicle.getCurrentLng());
         }
-        
+
         return savedVehicle;
     }
 
@@ -172,8 +172,8 @@ public class VehicleServiceImpl implements VehicleService {
         if (request.getStatus() != null && request.getStatus() != vehicle.getStatus()) {
             if (!request.isForceStatusChange()) {
                 boolean hasActiveRentals = rentalRepository.findByVehicleId(vehicle.getId()).stream()
-                        .anyMatch(r -> r.getStatus() == RentalStatus.AWAITING_PAYMENT || 
-                                       r.getStatus() == RentalStatus.PENDING_APPROVAL || 
+                        .anyMatch(r -> r.getStatus() == RentalStatus.AWAITING_PAYMENT ||
+                                       r.getStatus() == RentalStatus.PENDING_APPROVAL ||
                                        (r.getStatus() == RentalStatus.APPROVED && r.getEndTime().isAfter(LocalDateTime.now())));
                 if (hasActiveRentals) {
                     throw new BadRequestException("ACTIVE_RENTAL_WARNING");
@@ -192,15 +192,15 @@ public class VehicleServiceImpl implements VehicleService {
         if (vehicle.getCurrentLat() != null && vehicle.getCurrentLng() != null) {
             vehicle.setLocation(createPoint(vehicle.getCurrentLat(), vehicle.getCurrentLng()));
         }
-        
+
         vehicle.setUpdatedAt(LocalDateTime.now());
         Vehicle savedVehicle = vehicleRepository.save(vehicle);
-        
+
         // Sync to Redis
         if (savedVehicle.getCurrentLat() != null && savedVehicle.getCurrentLng() != null) {
             redisGeoService.addVehicleLocation(savedVehicle.getId().toString(), savedVehicle.getCurrentLat(), savedVehicle.getCurrentLng());
         }
-        
+
         return savedVehicle;
     }
 
@@ -221,10 +221,10 @@ public class VehicleServiceImpl implements VehicleService {
         vehicle.setLocation(createPoint(lat, lng));
         vehicle.setCurrentLocationUpdatedAt(LocalDateTime.now());
         Vehicle savedVehicle = vehicleRepository.save(vehicle);
-        
+
         // Sync to Redis
         redisGeoService.addVehicleLocation(savedVehicle.getId().toString(), lat, lng);
-        
+
         return savedVehicle;
     }
 
@@ -246,10 +246,10 @@ public class VehicleServiceImpl implements VehicleService {
         // Step 1: Use Redis (straight-line) with a larger radius to get candidates (x1.5)
         List<String> nearbyIds = redisGeoService.findNearbyVehicles(lat, lng, radiusKm * 1.5);
         if (nearbyIds.isEmpty()) return new ArrayList<>();
-        
+
         List<UUID> uuids = nearbyIds.stream().map(UUID::fromString).toList();
         List<Vehicle> candidateVehicles = vehicleRepository.findAllById(uuids);
-        
+
         // Filter out vehicles that don't have currentLat/currentLng or are in maintenance
         candidateVehicles = candidateVehicles.stream()
             .filter(v -> v.getCurrentLat() != null && v.getCurrentLng() != null)
@@ -278,7 +278,7 @@ public class VehicleServiceImpl implements VehicleService {
         for (int i = 0; i < candidateVehicles.size(); i++) {
             Vehicle v = candidateVehicles.get(i);
             Double actualDist = actualDistances.get(i);
-            
+
             // Only keep if the actual driving distance is within the original requested radius
             if (actualDist <= radiusKm) {
                 v.setDistanceKm(actualDist);

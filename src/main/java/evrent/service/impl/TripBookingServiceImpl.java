@@ -88,7 +88,7 @@ public class TripBookingServiceImpl implements TripBookingService {
                     request.getAgreedPrice() != null ? request.getAgreedPrice() + "đ" : "Thỏa thuận",
                     request.getCustomPickup() != null ? request.getCustomPickup() : "Mặc định",
                     request.getCustomDropoff() != null ? request.getCustomDropoff() : "Mặc định");
-            
+
             messageService.sendMessage(TripMessageDTO.builder()
                     .conversationId(request.getConversationId())
                     .messageType(TripMessageType.BOOKING_REQUEST)
@@ -213,7 +213,7 @@ public class TripBookingServiceImpl implements TripBookingService {
         if (!booking.getPassengerId().equals(userId) && !post.getAuthorId().equals(userId)) {
             throw new AccessDeniedException("Không có quyền hủy chuyến này");
         }
-        
+
         if (booking.getStatus() == TripBookingStatus.COMPLETED || booking.getStatus() == TripBookingStatus.CANCELLED) {
             throw new BadRequestException("Trạng thái không cho phép hủy");
         }
@@ -282,7 +282,7 @@ public class TripBookingServiceImpl implements TripBookingService {
         Profile pass = booking.getPassenger() != null ? booking.getPassenger() : profileRepository.findById(booking.getPassengerId()).orElse(null);
         TripPost post = booking.getPost() != null ? booking.getPost() : postRepository.findById(booking.getPostId()).orElse(null);
         Profile author = post != null ? profileRepository.findById(post.getAuthorId()).orElse(null) : null;
-        
+
         return TripBookingResponseDTO.builder()
                 .id(booking.getId())
                 .postId(booking.getPostId())

@@ -305,14 +305,14 @@ public class RentalServiceImpl implements RentalService {
     public void notifyPaymentDone(UUID id) {
         Rental rental = getRentalById(id);
         securityUtils.requireSelfOrAdmin(rental.getUserId());
-        
+
         if (rental.getStatus() != RentalStatus.AWAITING_PAYMENT) {
             throw new ConflictException("Đơn đặt xe chưa ở trạng thái chờ thanh toán.");
         }
-        
-        String message = String.format("Xe %s %s đã được đặt và thanh toán. Vui lòng kiểm tra và xác nhận.", 
+
+        String message = String.format("Xe %s %s đã được đặt và thanh toán. Vui lòng kiểm tra và xác nhận.",
                 rental.getVehicle().getBrand(), rental.getVehicle().getModel());
-        
+
         notificationService.createNotification(
                 rental.getVehicle().getOwnerId(),
                 "Yêu cầu xác nhận thuê xe",
@@ -326,7 +326,7 @@ public class RentalServiceImpl implements RentalService {
     public void confirmPayment(UUID id, String orderCode) {
         Rental rental = getRentalById(id);
         securityUtils.requireOwnerOrAdmin();
-        
+
         if (!rental.getVehicle().getOwnerId().equals(securityUtils.currentProfileId()) && !securityUtils.isAdmin()) {
             throw new AccessDeniedException("Bạn không có quyền xác nhận cho xe này.");
         }
@@ -352,12 +352,12 @@ public class RentalServiceImpl implements RentalService {
     public Rental updateRental(UUID id, UpdateRentalRequest request) {
         Rental rental = getRentalById(id);
         UUID currentId = securityUtils.currentProfileId();
-        
+
         // Only allow user to update their own rental if it's pending
         if (!rental.getUserId().equals(currentId) && !securityUtils.isAdmin()) {
             throw new AccessDeniedException("Bạn không có quyền sửa đơn thuê này.");
         }
-        
+
         if (rental.getStatus() == RentalStatus.COMPLETED || rental.getStatus() == RentalStatus.CANCELLED || rental.getStatus() == RentalStatus.REJECTED) {
             throw new BadRequestException("Không thể sửa đơn thuê đã kết thúc hoặc huỷ.");
         }
@@ -369,7 +369,7 @@ public class RentalServiceImpl implements RentalService {
         if (request.getStartTime() != null) rental.setStartTime(request.getStartTime());
         if (request.getEndTime() != null) rental.setEndTime(request.getEndTime());
         if (request.getNotes() != null) rental.setNotes(request.getNotes());
-        
+
         if (rental.getStartTime().isAfter(rental.getEndTime())) {
             throw new BadRequestException("Thời gian kết thúc phải sau thời gian bắt đầu.");
         }
@@ -411,16 +411,16 @@ public class RentalServiceImpl implements RentalService {
     public Rental cancelRental(UUID id, CancelRentalRequest request) {
         Rental rental = getRentalById(id);
         UUID currentId = securityUtils.currentProfileId();
-        
+
         if (!rental.getUserId().equals(currentId) && !securityUtils.isAdmin()) {
             throw new AccessDeniedException("Bạn không có quyền huỷ đơn thuê này.");
         }
-        
+
         RentalStateMachine.assertTransition(rental.getStatus(), RentalStatus.CANCELLED);
         rental.setStatus(RentalStatus.CANCELLED);
         resourceReleaser.onVoided(rental);
         rental = rentalRepository.save(rental);
-        
+
         notificationService.createNotification(
                 rental.getOwnerId(),
                 "Khách hàng đã huỷ đơn",
@@ -428,7 +428,7 @@ public class RentalServiceImpl implements RentalService {
                 "RENTAL_CANCELLED",
                 rental.getId().toString()
         );
-        
+
         return rental;
     }
 
@@ -436,30 +436,30 @@ public class RentalServiceImpl implements RentalService {
     @Transactional
     public Rental returnVehicle(UUID rentalId) {
         Rental rental = getRentalById(rentalId);
-        
+
         if (!rental.getUserId().equals(securityUtils.currentProfileId())) {
             throw new AccessDeniedException("Bạn không có quyền thao tác trên đơn thuê này.");
         }
-        
+
         RentalStateMachine.assertTransition(rental.getStatus(), RentalStatus.COMPLETED);
-        
+
         LocalDateTime now = LocalDateTime.now();
         rental.setActualReturnTime(now);
-        
+
         // Phí trả muộn: mỗi giờ (bắt đầu) trễ = 1.5 x giá theo giờ
         long lateFee = RentalPricing.lateFee(rental.getVehicle().getHourlyRate(), rental.getEndTime(), now);
         rental.setLateFee(lateFee);
         rental.setStatus(RentalStatus.COMPLETED);
-        
+
         rental = rentalRepository.save(rental);
 
         resourceReleaser.onCompleted(rental);
-        
+
         String notifMsg = "Khách hàng đã trả xe lúc " + now.getHour() + ":" + now.getMinute();
         if (lateFee > 0) {
             notifMsg += ". Khách hàng trả xe muộn và bị phạt " + String.format("%,d đ", lateFee) + ". Vui lòng thu thêm khoản phí này.";
         }
-        
+
         notificationService.createNotification(
                 rental.getOwnerId(),
                 "Khách hàng đã trả xe",
@@ -467,7 +467,7 @@ public class RentalServiceImpl implements RentalService {
                 "RENTAL_COMPLETED",
                 rental.getId().toString()
         );
-        
+
         return rental;
     }
 }

@@ -84,7 +84,7 @@ public class MockTelemetryService {
     };
 
     private int currentIndex = 0;
-    
+
     public void simulateTelemetry() {
         // Set a fake Admin SecurityContext to bypass ensureRentalViewer
         Profile adminProfile = new Profile();
@@ -97,19 +97,19 @@ public class MockTelemetryService {
         try {
             // Tìm xe đang được thuê (trạng thái ACTIVE)
             List<Rental> activeRentals = rentalRepository.findByStatus(RentalStatus.ACTIVE);
-            
+
             if (activeRentals.isEmpty()) {
                 return;
             }
 
             Rental rental = activeRentals.get(0);
-            
+
             double lng = ROUTE[currentIndex][0];
             double lat = ROUTE[currentIndex][1];
-            
+
             // Gọi RentalService để record data xuống DB
             rentalTrackingService.recordTrackingData(rental.getId(), lat, lng, 40.0, 95);
-            
+
             // Gọi LocationTrackingService để đẩy lên Redis -> WebSocket
             LocationTrackingRequest trackReq = new LocationTrackingRequest();
             trackReq.setVehicleId(rental.getVehicleId());
@@ -118,16 +118,16 @@ public class MockTelemetryService {
             trackReq.setSpeedKmh(40.0);
             trackReq.setBatteryPercent(95);
             locationTrackingService.processLocation(trackReq);
-            
-            log.info("📍 Mock Telemetry: Đã cập nhật tọa độ xe {} lên [{}, {}] lúc {}", 
+
+            log.info("📍 Mock Telemetry: Đã cập nhật tọa độ xe {} lên [{}, {}] lúc {}",
                       rental.getVehicleId(), lat, lng, LocalDateTime.now());
 
             // Tiến tới điểm tiếp theo
             currentIndex++;
-            
+
             // Nếu đã đi hết lộ trình, ta giữ nguyên vị trí cuối cùng để test tính năng "Đứng yên 10 tiếng"
             if (currentIndex >= ROUTE.length) {
-                currentIndex = ROUTE.length - 1; 
+                currentIndex = ROUTE.length - 1;
             }
         } finally {
             SecurityContextHolder.clearContext();

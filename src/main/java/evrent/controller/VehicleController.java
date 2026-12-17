@@ -35,7 +35,7 @@ public class VehicleController {
             @RequestParam(required = false) UUID ownerId,
             @RequestParam(required = false) LocalDateTime startTime,
             @RequestParam(required = false) LocalDateTime endTime) {
-        
+
         List<Vehicle> vehicles;
         if (ownerId != null) {
             vehicles = vehicleService.getVehiclesByOwner(ownerId);
@@ -83,7 +83,7 @@ public class VehicleController {
 
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<VehicleResponse>> updateVehicle(
-            @PathVariable UUID id, 
+            @PathVariable UUID id,
             @Valid @RequestBody UpdateVehicleRequest request) {
         Vehicle updated = vehicleService.updateVehicle(id, request);
         return ResponseEntity.ok(ApiResponse.success(mapper.vehicle(updated), "Vehicle updated successfully"));
