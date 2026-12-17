@@ -1,6 +1,7 @@
 package evrent.config;
 
 import evrent.security.JwtAuthenticationFilter;
+import jakarta.servlet.DispatcherType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -54,6 +55,9 @@ public class SecurityConfig {
                                 ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
                         .permissionsPolicyHeader(pp -> pp.policy("geolocation=(self), camera=(), microphone=()")))
                 .authorizeHttpRequests(auth -> auth
+                        // sendError(403) is re-dispatched to /error by the servlet container; without this it
+                        // is re-checked as an anonymous request and the 403 turns into an empty 401
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(OPTIONS, "/**").permitAll()
                         // Liveness/readiness probes are public (status only); other actuator endpoints are admin-only
                         .requestMatchers(GET, "/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness").permitAll()
