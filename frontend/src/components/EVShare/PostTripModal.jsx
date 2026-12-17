@@ -322,7 +322,7 @@ export default function PostTripModal({ isOpen, onClose, onSuccess }) {
     try {
       const routes = await fetchRoutes(o, d, wps);
       setAvailableRoutes(routes); setSelectedRoute(0);
-    } catch { }
+    } catch { /* route suggestions are optional; keep the form usable */ }
     finally { setRoutesLoading(false); }
   }, []);
 

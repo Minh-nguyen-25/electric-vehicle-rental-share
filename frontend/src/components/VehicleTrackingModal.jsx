@@ -15,7 +15,7 @@ function AutoFit({ positions }) {
     try {
       const bounds = L.latLngBounds(positions);
       if (bounds.isValid()) map.fitBounds(bounds, { padding: [60, 60], maxZoom: 15 });
-    } catch (_) {}
+    } catch (_) { /* fitting bounds is cosmetic */ }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [positions.length]);
   return null;

@@ -294,7 +294,7 @@ export default function TripChatModal({
         const data = await getChatMessagesApi(conversationId);
         const msgs = Array.isArray(data) ? data : (data.data || []);
         mergeMessages(msgs);
-      } catch (_) {}
+      } catch (_) { /* polling is best effort; the next tick retries */ }
     }, 3000);
 
     return () => {

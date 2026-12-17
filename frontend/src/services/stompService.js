@@ -103,7 +103,7 @@ export const stompService = {
       try {
         const data = JSON.parse(message.body);
         callback(data);
-      } catch (e) {}
+      } catch (e) { console.warn("Ignoring malformed STOMP frame", e); }
     });
 
     userSubscriptions[userId] = sub;

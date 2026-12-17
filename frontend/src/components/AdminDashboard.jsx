@@ -142,14 +142,14 @@ export default function AdminDashboard() {
   const handleGenerateCommissions = async () => {
     try {
       await generateCommissionsApi(month, year);
-      loadCommissions();
+      loadRevenues();
     } catch (e) { setError(e.message); }
   };
 
   const handleMarkPaid = async (id) => {
     try {
       await markCommissionPaidApi(id);
-      loadCommissions();
+      loadRevenues();
     } catch (e) { setError(e.message); }
   };
 
